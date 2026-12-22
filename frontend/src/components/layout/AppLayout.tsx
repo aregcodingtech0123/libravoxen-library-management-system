@@ -1,7 +1,9 @@
 import { useState } from 'react'
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { getPrimaryRole } from '../../features/auth/authUtils'
+import { useAuth } from '../../features/auth/useAuth'
 
-const navItems = [
+const baseNavItems = [
   { to: '/', label: 'Dashboard', end: true },
   { to: '/books', label: 'Books', end: false },
   { to: '/members', label: 'Members', end: false },
@@ -13,6 +15,8 @@ const pageTitles: Record<string, string> = {
   '/books': 'Books',
   '/members': 'Members',
   '/loans': 'Loans',
+  '/users': 'Staff accounts',
+  '/account': 'Account',
 }
 
 function getPageTitle(pathname: string): string {
@@ -28,7 +32,19 @@ const navLinkClass = ({ isActive }: { isActive: boolean }) =>
 export function AppLayout() {
   const [menuOpen, setMenuOpen] = useState(false)
   const { pathname } = useLocation()
+  const navigate = useNavigate()
+  const { user, isAdmin, logout } = useAuth()
   const pageTitle = getPageTitle(pathname)
+  const roleLabel = getPrimaryRole(user)
+
+  const navItems = isAdmin
+    ? [...baseNavItems, { to: '/users', label: 'Users', end: false as const }]
+    : [...baseNavItems]
+
+  const handleLogout = async () => {
+    await logout()
+    navigate('/login', { replace: true })
+  }
 
   return (
     <div className="min-h-screen md:flex">
@@ -48,8 +64,8 @@ export function AppLayout() {
 
       <aside
         className={[
-          'border-r border-slate-200 bg-white md:w-56 md:shrink-0',
-          menuOpen ? 'block' : 'hidden md:block',
+          'flex flex-col border-r border-slate-200 bg-white md:w-56 md:shrink-0',
+          menuOpen ? 'block' : 'hidden md:flex',
         ].join(' ')}
       >
         <div className="hidden p-4 md:block">
@@ -71,11 +87,29 @@ export function AppLayout() {
             </NavLink>
           ))}
         </nav>
+        <div className="mt-auto border-t border-slate-200 p-3 text-sm">
+          <p className="font-medium text-slate-900">{user?.displayName}</p>
+          <p className="text-xs text-slate-500">{roleLabel ?? 'Staff'}</p>
+          <Link to="/account" className="mt-2 block text-slate-700 hover:underline" onClick={() => setMenuOpen(false)}>
+            Change password
+          </Link>
+          <button
+            type="button"
+            className="mt-2 text-left text-slate-700 hover:underline"
+            onClick={() => void handleLogout()}
+          >
+            Sign out
+          </button>
+        </div>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="hidden border-b border-slate-200 bg-white px-6 py-4 md:block">
+        <header className="hidden items-center justify-between border-b border-slate-200 bg-white px-6 py-4 md:flex">
           <h1 className="text-2xl font-semibold text-slate-900">{pageTitle}</h1>
+          <div className="text-right text-sm">
+            <p className="font-medium text-slate-900">{user?.displayName}</p>
+            <p className="text-xs text-slate-500">{user?.email}</p>
+          </div>
         </header>
         <main className="flex-1 p-4 md:p-6">
           <h1 className="mb-4 text-xl font-semibold md:hidden">{pageTitle}</h1>
