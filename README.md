@@ -4,7 +4,7 @@ Libravoxen is a backend-focused Library Management and Lending System built with
 
 The project provides RESTful endpoints for managing books, physical book copies, library members, and lending operations. It focuses on clean architectural separation, reliable business rules, database-level constraints, automated testing, and API reliability.
 
-**Project status:** M0–M7 completed. Development is ongoing.
+**Project status:** Backend M0–M7 completed. Frontend foundation (React) added. Development is ongoing.
 
 ## Tech Stack
 
@@ -12,10 +12,11 @@ The project provides RESTful endpoints for managing books, physical book copies,
 |---|---|
 | Framework | .NET 10 |
 | Backend | ASP.NET Core Web API |
+| Frontend | React, TypeScript, Vite |
 | ORM | Entity Framework Core 10 |
 | Database | SQLite |
 | API Documentation | Swagger / OpenAPI |
-| Testing | xUnit, Moq |
+| Testing | xUnit, Moq, Vitest, React Testing Library |
 | Integration Testing | ASP.NET Core WebApplicationFactory |
 | Data Access | EF Core, Repository Pattern |
 
@@ -26,6 +27,7 @@ The solution follows a four-layer architecture with a clear separation of respon
 ```text
 Libravoxen/
 │
+├── frontend/                 # React admin UI (Vite)
 ├── src/
 │   ├── Libravoxen.Domain/
 │   ├── Libravoxen.Application/
@@ -173,6 +175,7 @@ Filters can also be combined.
 ### Prerequisites
 
 - [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
+- [Node.js](https://nodejs.org/) (LTS) and npm
 - Git
 
 ### Clone the Repository
@@ -206,18 +209,42 @@ The solution contains separate unit and integration test projects. Integration t
 ### Run the API
 
 ```bash
-dotnet run --project src/Libravoxen.Api
+dotnet run --project src/Libravoxen.Api --launch-profile http
 ```
 
-When the API is running in the Development environment, Swagger UI is available at:
+The HTTP profile listens on `http://localhost:5252`. When the API is running in the Development environment, Swagger UI is available at:
 
 ```text
-https://localhost:{port}/swagger
+http://localhost:5252/swagger
 ```
 
 Use the URL and port reported by the application when it starts.
 
 **Database migrations are applied automatically during application startup.** The SQLite connection is configured through the application's configuration.
+
+### Run the Frontend
+
+From the repository root:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+The Vite dev server proxies `/api/*` to `http://localhost:5252`, so start the API first. Open the URL shown by Vite (typically `http://localhost:5173`).
+
+Optional configuration: copy `frontend/.env.example` to `frontend/.env.local` and set `VITE_API_BASE_URL` when the UI is not served with the Vite proxy (for example, a production build against a remote API). Leave it empty for local development.
+
+### Frontend Scripts
+
+```bash
+cd frontend
+npm run dev      # development server
+npm run build    # production build
+npm run lint     # oxlint
+npm run test     # Vitest
+```
 
 ## Testing
 
@@ -253,7 +280,7 @@ Some important design decisions in this project include:
 
 Libravoxen currently focuses on the core library management and lending workflows.
 
-Authentication and authorization, frontend development, Docker, CI/CD, and production deployment are not part of the completed M0–M7 scope.
+Authentication and authorization, Docker, CI/CD, and production deployment are not part of the current scope. The frontend provides basic administration screens without login.
 
 ## License
 

@@ -1,0 +1,87 @@
+import { useState } from 'react'
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
+
+const navItems = [
+  { to: '/', label: 'Dashboard', end: true },
+  { to: '/books', label: 'Books', end: false },
+  { to: '/members', label: 'Members', end: false },
+  { to: '/loans', label: 'Loans', end: false },
+] as const
+
+const pageTitles: Record<string, string> = {
+  '/': 'Dashboard',
+  '/books': 'Books',
+  '/members': 'Members',
+  '/loans': 'Loans',
+}
+
+function getPageTitle(pathname: string): string {
+  return pageTitles[pathname] ?? 'Libravoxen'
+}
+
+const navLinkClass = ({ isActive }: { isActive: boolean }) =>
+  [
+    'block rounded px-3 py-2 text-sm font-medium',
+    isActive ? 'bg-slate-800 text-white' : 'text-slate-700 hover:bg-slate-100',
+  ].join(' ')
+
+export function AppLayout() {
+  const [menuOpen, setMenuOpen] = useState(false)
+  const { pathname } = useLocation()
+  const pageTitle = getPageTitle(pathname)
+
+  return (
+    <div className="min-h-screen md:flex">
+      <header className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3 md:hidden">
+        <Link to="/" className="text-lg font-semibold text-slate-900">
+          Libravoxen
+        </Link>
+        <button
+          type="button"
+          className="rounded border border-slate-300 px-3 py-1 text-sm"
+          onClick={() => setMenuOpen((o) => !o)}
+          aria-expanded={menuOpen}
+        >
+          Menu
+        </button>
+      </header>
+
+      <aside
+        className={[
+          'border-r border-slate-200 bg-white md:w-56 md:shrink-0',
+          menuOpen ? 'block' : 'hidden md:block',
+        ].join(' ')}
+      >
+        <div className="hidden p-4 md:block">
+          <Link to="/" className="text-xl font-semibold text-slate-900">
+            Libravoxen
+          </Link>
+          <p className="mt-1 text-xs text-slate-500">Library administration</p>
+        </div>
+        <nav className="space-y-1 p-3" aria-label="Main">
+          {navItems.map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.end}
+              className={navLinkClass}
+              onClick={() => setMenuOpen(false)}
+            >
+              {item.label}
+            </NavLink>
+          ))}
+        </nav>
+      </aside>
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="hidden border-b border-slate-200 bg-white px-6 py-4 md:block">
+          <h1 className="text-2xl font-semibold text-slate-900">{pageTitle}</h1>
+        </header>
+        <main className="flex-1 p-4 md:p-6">
+          <h1 className="mb-4 text-xl font-semibold md:hidden">{pageTitle}</h1>
+          <Outlet />
+        </main>
+      </div>
+    </div>
+  )
+}

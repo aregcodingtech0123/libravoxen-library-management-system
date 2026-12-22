@@ -6,3 +6,9 @@ obj/
 *.db-wal
 .vs/
 .idea/
+
+node_modules/
+frontend/dist/
+frontend/.env.local
+frontend/.env.*.local
+*.tsbuildinfo
