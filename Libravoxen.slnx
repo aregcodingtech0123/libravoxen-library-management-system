@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Libravoxen.Api/Libravoxen.Api.csproj" />
+    <Project Path="src/Libravoxen.Application/Libravoxen.Application.csproj" />
+    <Project Path="src/Libravoxen.Domain/Libravoxen.Domain.csproj" />
+    <Project Path="src/Libravoxen.Infrastructure/Libravoxen.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Libravoxen.IntegrationTests/Libravoxen.IntegrationTests.csproj" />
+    <Project Path="tests/Libravoxen.UnitTests/Libravoxen.UnitTests.csproj" />
+  </Folder>
+</Solution>

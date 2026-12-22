@@ -1,0 +1,260 @@
+# Libravoxen — Library Management & Lending System
+
+Libravoxen is a backend-focused Library Management and Lending System built with **.NET 10** and **ASP.NET Core Web API**.
+
+The project provides RESTful endpoints for managing books, physical book copies, library members, and lending operations. It focuses on clean architectural separation, reliable business rules, database-level constraints, automated testing, and API reliability.
+
+**Project status:** M0–M7 completed. Development is ongoing.
+
+## Tech Stack
+
+| Category | Technology |
+|---|---|
+| Framework | .NET 10 |
+| Backend | ASP.NET Core Web API |
+| ORM | Entity Framework Core 10 |
+| Database | SQLite |
+| API Documentation | Swagger / OpenAPI |
+| Testing | xUnit, Moq |
+| Integration Testing | ASP.NET Core WebApplicationFactory |
+| Data Access | EF Core, Repository Pattern |
+
+## Architecture
+
+The solution follows a four-layer architecture with a clear separation of responsibilities:
+
+```text
+Libravoxen/
+│
+├── src/
+│   ├── Libravoxen.Domain/
+│   ├── Libravoxen.Application/
+│   ├── Libravoxen.Infrastructure/
+│   └── Libravoxen.Api/
+│
+├── tests/
+│   ├── Libravoxen.UnitTests/
+│   └── Libravoxen.IntegrationTests/
+│
+└── Libravoxen.slnx
+```
+
+### Layer Responsibilities
+
+- **Domain:** Core entities, business rules, domain exceptions, and domain logic.
+- **Application:** Application services, use cases, DTOs, interfaces, and application exceptions.
+- **Infrastructure:** Entity Framework Core, database context, entity configurations, migrations, and repository implementations.
+- **API:** Controllers, middleware, dependency injection composition, HTTP handling, and API configuration.
+
+The dependency direction keeps the Domain layer independent and prevents API controllers from directly accessing Entity Framework Core or concrete repository implementations.
+
+## Features
+
+### Book Management
+
+- Create, retrieve, update, and delete books.
+- Manage physical copies of books.
+- Support one-to-many relationships between books and physical copies.
+- Enforce unique ISBNs and copy barcodes.
+- Prevent deletion of books with existing loan history.
+- Calculate copy counts for book responses.
+
+### Member Management
+
+- Create, retrieve, and update library members.
+- Support unique member numbers and normalized email addresses.
+- Deactivate members instead of permanently deleting them.
+- Preserve historical loan records when a member is deactivated.
+- Prevent inactive members from checking out books.
+
+### Loan Management
+
+- Check out physical book copies to library members.
+- Return borrowed copies.
+- Retrieve loan details and loan history.
+- Filter loans by member, book copy, active status, and overdue status.
+- Calculate overdue status dynamically instead of storing a redundant database field.
+- Enforce a maximum of **5 active loans per member**.
+
+### Business Rules and Data Integrity
+
+- A physical book copy can have at most one active loan.
+- Only active members can check out books.
+- A member cannot exceed the maximum active loan limit.
+- Returning an already returned loan does not overwrite its original return timestamp.
+- Database constraints provide an additional layer of protection against concurrent operations.
+- SQLite-specific persistence errors are translated into application-level exceptions where appropriate.
+
+### Pagination
+
+List endpoints support database-level pagination.
+
+| Parameter | Default | Constraints |
+|---|---:|---|
+| `page` | 1 | Must be greater than or equal to 1 |
+| `pageSize` | 20 | Between 1 and 100 |
+
+Paginated responses contain:
+
+- `items`
+- `page`
+- `pageSize`
+- `totalCount`
+- `totalPages`
+
+Filtering, counting, ordering, and pagination are performed at the database query level.
+
+### API Reliability and Observability
+
+- RFC 7807-style Problem Details responses.
+- Consistent error handling and validation responses.
+- Correlation ID middleware using `X-Correlation-ID`.
+- Structured HTTP request logging.
+- Liveness and readiness health checks.
+- Trace identifiers included in error responses.
+- Swagger documentation available in the Development environment.
+
+## API Endpoints
+
+### Books
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/api/books` | Get paginated books |
+| GET | `/api/books/{id}` | Get a book by ID |
+| POST | `/api/books` | Create a book |
+| PUT | `/api/books/{id}` | Update a book |
+| DELETE | `/api/books/{id}` | Delete a book |
+| GET | `/api/books/{bookId}/copies` | Get copies of a book |
+| POST | `/api/books/{bookId}/copies` | Add a physical copy |
+
+### Members
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/api/members` | Get paginated members |
+| GET | `/api/members/{id}` | Get a member by ID |
+| POST | `/api/members` | Create a member |
+| PUT | `/api/members/{id}` | Update a member |
+| DELETE | `/api/members/{id}` | Deactivate a member |
+
+### Loans
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/api/loans` | Get paginated loans |
+| GET | `/api/loans/{id}` | Get a loan by ID |
+| POST | `/api/loans/checkout` | Check out a book copy |
+| POST | `/api/loans/{id}/return` | Return a borrowed book copy |
+
+The loan listing endpoint supports the following filters:
+
+```http
+GET /api/loans?page=1&pageSize=20
+GET /api/loans?memberId={guid}
+GET /api/loans?bookCopyId={guid}
+GET /api/loans?activeOnly=true
+GET /api/loans?overdueOnly=true
+```
+
+Filters can also be combined.
+
+### Health Checks
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/health` | General health check |
+| GET | `/api/health` | API health endpoint |
+| GET | `/health/live` | Application liveness check |
+| GET | `/health/ready` | Database readiness check |
+
+## Getting Started
+
+### Prerequisites
+
+- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
+- Git
+
+### Clone the Repository
+
+```bash
+git clone https://github.com/aregcodingtech0123/libravoxen-library-management-system.git
+
+cd libravoxen-library-management-system
+```
+
+### Restore Dependencies
+
+```bash
+dotnet restore Libravoxen.slnx
+```
+
+### Build the Solution
+
+```bash
+dotnet build Libravoxen.slnx
+```
+
+### Run Tests
+
+```bash
+dotnet test Libravoxen.slnx
+```
+
+The solution contains separate unit and integration test projects. Integration tests use SQLite and ASP.NET Core WebApplicationFactory to verify API behavior and database interactions.
+
+### Run the API
+
+```bash
+dotnet run --project src/Libravoxen.Api
+```
+
+When the API is running in the Development environment, Swagger UI is available at:
+
+```text
+https://localhost:{port}/swagger
+```
+
+Use the URL and port reported by the application when it starts.
+
+**Database migrations are applied automatically during application startup.** The SQLite connection is configured through the application's configuration.
+
+## Testing
+
+Testing covers both application logic and API/database integration.
+
+Important test scenarios include:
+
+- CRUD operations for books and members.
+- Book copy management and data validation.
+- Checkout and return workflows.
+- Concurrent checkout attempts for the same physical copy.
+- Maximum active loan limit enforcement, including concurrent requests.
+- Overdue loan calculations.
+- Pagination and filtering.
+- Database constraint handling.
+- Health checks and API error responses.
+- Correlation ID behavior.
+
+## Design Decisions
+
+Some important design decisions in this project include:
+
+- **Availability is derived from loan records:** No separate `IsAvailable` property is maintained on book copies.
+- **Active loans are identified by `ReturnedAtUtc == null`:** This keeps loan status consistent with the lending history.
+- **Database-level concurrency protection:** A SQLite partial unique index prevents multiple active loans for the same physical copy.
+- **Database-enforced loan limits:** A SQLite trigger provides an additional safeguard for the maximum active loan count.
+- **Dynamic overdue calculation:** Overdue status is calculated using the due date and current time.
+- **TimeProvider abstraction:** Time-dependent business logic can be tested deterministically.
+- **Application-defined interfaces:** Infrastructure implements persistence abstractions defined by the Application layer.
+- **Explicit error translation:** Database-specific constraint errors are translated at the Infrastructure boundary.
+
+## Current Scope
+
+Libravoxen currently focuses on the core library management and lending workflows.
+
+Authentication and authorization, frontend development, Docker, CI/CD, and production deployment are not part of the completed M0–M7 scope.
+
+## License
+
+No license has been specified for this repository yet.
