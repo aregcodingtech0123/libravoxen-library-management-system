@@ -4,7 +4,7 @@ Libravoxen is a backend-focused Library Management and Lending System built with
 
 The project provides RESTful endpoints for managing books, physical book copies, library members, and lending operations. It focuses on clean architectural separation, reliable business rules, database-level constraints, automated testing, and API reliability.
 
-**Project status:** Backend M0–M7 completed. Frontend foundation (React) added. Development is ongoing.
+**Project status:** Backend M0–M8.1 and Frontend M0–M1 completed. The React admin UI integrates with cookie authentication and CSRF protection. Development is ongoing.
 
 ## Tech Stack
 
@@ -170,6 +170,53 @@ Filters can also be combined.
 | GET | `/health/live` | Application liveness check |
 | GET | `/health/ready` | Database readiness check |
 
+### Authentication (staff accounts)
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/api/auth/csrf-token` | Obtain antiforgery token for mutating requests |
+| POST | `/api/auth/login` | Sign in (HTTP-only cookie) |
+| POST | `/api/auth/logout` | Sign out |
+| GET | `/api/auth/me` | Current staff account profile |
+| POST | `/api/auth/change-password` | Change password for the signed-in account |
+
+### System accounts (Admin only)
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/api/users` | Paginated staff accounts |
+| POST | `/api/users` | Create a Librarian account |
+| DELETE | `/api/users/{id}` | Deactivate a Librarian account |
+
+## Authentication and Authorization
+
+Backend **M8** adds **ASP.NET Core Identity** with **cookie-based authentication** for library staff who operate the management system.
+
+- **System accounts** (`ApplicationUser`) are separate from **library members** (`Member`). Members borrow books; staff accounts manage the catalog, members, and loans.
+- **Roles:** `Admin` and `Librarian`. Both roles can perform all library operations (books, copies, members, loans). Only `Admin` can list, create, and deactivate staff accounts.
+- **No public registration.** Additional Librarian accounts are created by an administrator. The initial `Admin` is provisioned at startup via configuration (see below).
+- **Sessions:** HTTP-only cookies, `SameSite=Lax`, ~30 minutes with sliding expiration. API clients receive `401 Unauthorized` / `403 Forbidden` instead of HTML redirects. Deactivating a staff account updates the Identity security stamp and validates it on every request, so existing sessions are revoked immediately.
+- **CSRF:** Call `GET /api/auth/csrf-token`, then send the returned value in the `X-CSRF-TOKEN` header on every `POST`, `PUT`, `PATCH`, or `DELETE` request (including login). The Vite dev proxy continues to forward `/api` to the backend; configure the future frontend auth milestone to attach CSRF headers automatically.
+- **Password policy:** minimum 12 characters with upper, lower, digit, and non-alphanumeric; lockout after 5 failed attempts for 15 minutes; login rate limiting by IP.
+
+### Bootstrap administrator (local development)
+
+Configure a one-time bootstrap administrator with **User Secrets** (never commit real passwords):
+
+```powershell
+dotnet user-secrets init --project src/Libravoxen.Api
+
+dotnet user-secrets set "BootstrapAdmin:Email" "admin@libravoxen.local" --project src/Libravoxen.Api
+
+dotnet user-secrets set "BootstrapAdmin:Password" "REPLACE_WITH_A_STRONG_PASSWORD" --project src/Libravoxen.Api
+
+dotnet user-secrets set "BootstrapAdmin:DisplayName" "Libravoxen Administrator" --project src/Libravoxen.Api
+```
+
+On startup the application applies EF Core migrations, creates `Admin` / `Librarian` roles if missing, and creates the bootstrap `Admin` only when no active administrator exists. If the database has no active administrator and bootstrap settings are missing, startup fails with a clear error.
+
+Until the separate **frontend authentication** milestone ships, the React UI will receive `401` responses from protected library endpoints when used without signing in. Health checks and login/CSRF endpoints remain anonymous.
+
 ## Getting Started
 
 ### Prerequisites
@@ -222,6 +269,8 @@ Use the URL and port reported by the application when it starts.
 
 **Database migrations are applied automatically during application startup.** The SQLite connection is configured through the application's configuration.
 
+Configure bootstrap administrator User Secrets (see [Authentication and Authorization](#authentication-and-authorization)) before the first run on a new database.
+
 ### Run the Frontend
 
 From the repository root:
@@ -233,6 +282,8 @@ npm run dev
 ```
 
 The Vite dev server proxies `/api/*` to `http://localhost:5252`, so start the API first. Open the URL shown by Vite (typically `http://localhost:5173`).
+
+Sign in at `/login` using a staff account (bootstrap administrator or a librarian created by an admin). The SPA sends cookies with `withCredentials`, obtains CSRF tokens from `GET /api/auth/csrf-token`, and attaches `X-CSRF-TOKEN` on mutating API calls automatically.
 
 Optional configuration: copy `frontend/.env.example` to `frontend/.env.local` and set `VITE_API_BASE_URL` when the UI is not served with the Vite proxy (for example, a production build against a remote API). Leave it empty for local development.
 
@@ -262,6 +313,7 @@ Important test scenarios include:
 - Database constraint handling.
 - Health checks and API error responses.
 - Correlation ID behavior.
+- Authentication, authorization, CSRF, account management, and bootstrap provisioning.
 
 ## Design Decisions
 
@@ -278,9 +330,9 @@ Some important design decisions in this project include:
 
 ## Current Scope
 
-Libravoxen currently focuses on the core library management and lending workflows.
+Libravoxen covers core library management, lending workflows, and staff authentication end to end (cookie sessions, CSRF, Admin/Librarian roles, login UI, protected routes, and admin account management in the React SPA).
 
-Authentication and authorization, Docker, CI/CD, and production deployment are not part of the current scope. The frontend provides basic administration screens without login.
+Docker, CI/CD, and production deployment remain out of scope. Forgot-password, public registration, and MFA are not implemented.
 
 ## License
 
