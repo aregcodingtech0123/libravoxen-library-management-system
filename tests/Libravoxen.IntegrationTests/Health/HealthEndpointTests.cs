@@ -9,7 +9,7 @@ public class HealthEndpointTests : IClassFixture<LibravoxenWebApplicationFactory
 
     public HealthEndpointTests(LibravoxenWebApplicationFactory factory)
     {
-        _client = factory.CreateClient();
+        _client = factory.CreateAnonymousClient();
     }
 
     [Fact]
@@ -58,7 +58,7 @@ public class ReadinessFailureHealthTests : IClassFixture<ReadinessFailureWebAppl
     private readonly HttpClient _client;
 
     public ReadinessFailureHealthTests(ReadinessFailureWebApplicationFactory factory) =>
-        _client = factory.CreateClient();
+        _client = factory.CreateAnonymousClient();
 
     [Fact]
     public async Task Readiness_Returns503_WhenDatabaseCheckFails()

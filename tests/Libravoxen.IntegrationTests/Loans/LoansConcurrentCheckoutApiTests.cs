@@ -17,7 +17,7 @@ public class LoansConcurrentCheckoutApiTests : IClassFixture<ConcurrentCheckoutW
     public LoansConcurrentCheckoutApiTests(ConcurrentCheckoutWebApplicationFactory factory)
     {
         _factory = factory;
-        _client = factory.CreateClient();
+        _client = factory.CreateAuthenticatedAdminClientAsync().GetAwaiter().GetResult();
     }
 
     [Fact]
@@ -28,12 +28,12 @@ public class LoansConcurrentCheckoutApiTests : IClassFixture<ConcurrentCheckoutW
         _factory.Gate.EnableForTest();
         try
         {
-            var taskA = _client.PostAsJsonAsync("/api/loans/checkout", new CheckoutRequest
+            var taskA = _client.PostAsJsonWithCsrfAsync("/api/loans/checkout", new CheckoutRequest
             {
                 MemberId = memberAId,
                 BookCopyId = copyId
             });
-            var taskB = _client.PostAsJsonAsync("/api/loans/checkout", new CheckoutRequest
+            var taskB = _client.PostAsJsonWithCsrfAsync("/api/loans/checkout", new CheckoutRequest
             {
                 MemberId = memberBId,
                 BookCopyId = copyId
@@ -71,7 +71,7 @@ public class LoansConcurrentCheckoutApiTests : IClassFixture<ConcurrentCheckoutW
         var memberB = await CreateMemberAsync("B");
         var (_, copyId, _) = await CreateBookAndCopyAsync();
 
-        var historyCheckout = await _client.PostAsJsonAsync("/api/loans/checkout", new CheckoutRequest
+        var historyCheckout = await _client.PostAsJsonWithCsrfAsync("/api/loans/checkout", new CheckoutRequest
         {
             MemberId = memberA.Id,
             BookCopyId = copyId
@@ -80,7 +80,7 @@ public class LoansConcurrentCheckoutApiTests : IClassFixture<ConcurrentCheckoutW
         var historyLoan = await historyCheckout.Content.ReadFromJsonAsync<LoanDto>();
         Assert.NotNull(historyLoan);
 
-        var returnResponse = await _client.PostAsync($"/api/loans/{historyLoan.Id}/return", null);
+        var returnResponse = await _client.PostEmptyWithCsrfAsync($"/api/loans/{historyLoan.Id}/return");
         Assert.Equal(HttpStatusCode.OK, returnResponse.StatusCode);
 
         return (memberA.Id, memberB.Id, copyId, historyLoan.Id);
@@ -88,7 +88,7 @@ public class LoansConcurrentCheckoutApiTests : IClassFixture<ConcurrentCheckoutW
 
     private async Task<MemberDto> CreateMemberAsync(string suffix)
     {
-        var response = await _client.PostAsJsonAsync("/api/members", new CreateMemberRequest
+        var response = await _client.PostAsJsonWithCsrfAsync("/api/members", new CreateMemberRequest
         {
             MemberNumber = $"CC-{suffix}-{Guid.NewGuid():N}"[..12],
             FirstName = "Concurrent",
@@ -102,7 +102,7 @@ public class LoansConcurrentCheckoutApiTests : IClassFixture<ConcurrentCheckoutW
 
     private async Task<(Guid BookId, Guid CopyId, string Barcode)> CreateBookAndCopyAsync()
     {
-        var bookResponse = await _client.PostAsJsonAsync("/api/books", new CreateBookRequest
+        var bookResponse = await _client.PostAsJsonWithCsrfAsync("/api/books", new CreateBookRequest
         {
             Title = "Concurrent Checkout Book",
             Isbn = $"978-{Guid.NewGuid():N}"[..13],
@@ -112,7 +112,7 @@ public class LoansConcurrentCheckoutApiTests : IClassFixture<ConcurrentCheckoutW
         Assert.NotNull(book);
 
         var barcode = $"CC-{Guid.NewGuid():N}"[..12];
-        var copyResponse = await _client.PostAsJsonAsync($"/api/books/{book.Id}/copies", new CreateBookCopyRequest
+        var copyResponse = await _client.PostAsJsonWithCsrfAsync($"/api/books/{book.Id}/copies", new CreateBookCopyRequest
         {
             Barcode = barcode
         });

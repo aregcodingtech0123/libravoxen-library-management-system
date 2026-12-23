@@ -1,6 +1,8 @@
 using Libravoxen.Application.Books;
 using Libravoxen.Application.Books.Dtos;
 using Libravoxen.Application.Common.Pagination;
+using Libravoxen.Application.Identity;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Libravoxen.Api.Controllers;
@@ -8,6 +10,7 @@ namespace Libravoxen.Api.Controllers;
 /// <summary>Book catalog and physical copy management.</summary>
 [ApiController]
 [Route("api/[controller]")]
+[Authorize(Policy = AuthorizationPolicies.LibraryStaff)]
 [Produces("application/json")]
 public class BooksController(IBookService bookService) : ControllerBase
 {

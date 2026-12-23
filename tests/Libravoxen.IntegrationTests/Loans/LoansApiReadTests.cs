@@ -17,7 +17,7 @@ public class LoansApiReadTests : IClassFixture<LibravoxenWebApplicationFactory>
 
     public LoansApiReadTests(LibravoxenWebApplicationFactory factory)
     {
-        _client = factory.CreateClient();
+        _client = factory.CreateAuthenticatedAdminClientAsync().GetAwaiter().GetResult();
         _services = factory.Services;
     }
 
@@ -67,7 +67,7 @@ public class LoansApiReadTests : IClassFixture<LibravoxenWebApplicationFactory>
         using var scope = _services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<LibravoxenDbContext>();
 
-        var memberResponse = await _client.PostAsJsonAsync("/api/members", new CreateMemberRequest
+        var memberResponse = await _client.PostAsJsonWithCsrfAsync("/api/members", new CreateMemberRequest
         {
             MemberNumber = $"M-{Guid.NewGuid():N}".Substring(0, 12),
             FirstName = "Loan",
@@ -77,7 +77,7 @@ public class LoansApiReadTests : IClassFixture<LibravoxenWebApplicationFactory>
         var member = await memberResponse.Content.ReadFromJsonAsync<MemberDto>();
         Assert.NotNull(member);
 
-        var bookResponse = await _client.PostAsJsonAsync("/api/books", new Libravoxen.Application.Books.Dtos.CreateBookRequest
+        var bookResponse = await _client.PostAsJsonWithCsrfAsync("/api/books", new Libravoxen.Application.Books.Dtos.CreateBookRequest
         {
             Title = "Seed Book",
             Isbn = $"978-{Guid.NewGuid():N}".Substring(0, 15),
@@ -86,7 +86,7 @@ public class LoansApiReadTests : IClassFixture<LibravoxenWebApplicationFactory>
         var book = await bookResponse.Content.ReadFromJsonAsync<Libravoxen.Application.Books.Dtos.BookDto>();
         Assert.NotNull(book);
 
-        var copyResponse = await _client.PostAsJsonAsync($"/api/books/{book.Id}/copies", new Libravoxen.Application.Books.Dtos.CreateBookCopyRequest
+        var copyResponse = await _client.PostAsJsonWithCsrfAsync($"/api/books/{book.Id}/copies", new Libravoxen.Application.Books.Dtos.CreateBookCopyRequest
         {
             Barcode = "TEST-BARCODE"
         });

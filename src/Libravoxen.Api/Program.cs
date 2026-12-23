@@ -1,12 +1,13 @@
+using Libravoxen.Api.Infrastructure;
 using Libravoxen.Api.Middleware;
 using Libravoxen.Api.Swagger;
 using Libravoxen.Application;
+using Libravoxen.Application.Identity;
 using Libravoxen.Infrastructure;
 using Libravoxen.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
-using Libravoxen.Api.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -28,6 +29,7 @@ builder.Services.AddLibravoxenSwagger();
 
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddLibravoxenAuthentication(builder.Environment);
 
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<LibravoxenDbContext>(
@@ -41,6 +43,9 @@ using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<LibravoxenDbContext>();
     db.Database.Migrate();
+
+    var bootstrap = scope.ServiceProvider.GetRequiredService<IIdentityBootstrap>();
+    await bootstrap.InitializeAsync();
 }
 
 app.UseMiddleware<CorrelationIdMiddleware>();
@@ -54,14 +59,16 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+app.UseRateLimiter();
+app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
 
-app.MapHealthChecks("/health");
+app.MapHealthChecks("/health").AllowAnonymous();
 app.MapHealthChecks("/health/live", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
 {
     Predicate = _ => false
-});
+}).AllowAnonymous();
 app.MapHealthChecks("/health/ready", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
 {
     Predicate = registration => registration.Tags.Contains("ready"),
@@ -71,7 +78,7 @@ app.MapHealthChecks("/health/ready", new Microsoft.AspNetCore.Diagnostics.Health
         [HealthStatus.Degraded] = StatusCodes.Status503ServiceUnavailable,
         [HealthStatus.Unhealthy] = StatusCodes.Status503ServiceUnavailable
     }
-});
+}).AllowAnonymous();
 
 app.Run();
 

@@ -17,7 +17,7 @@ public class LoansMemberLimitConcurrentApiTests : IClassFixture<ConcurrentMember
     public LoansMemberLimitConcurrentApiTests(ConcurrentMemberLimitWebApplicationFactory factory)
     {
         _factory = factory;
-        _client = factory.CreateClient();
+        _client = factory.CreateAuthenticatedAdminClientAsync().GetAwaiter().GetResult();
     }
 
     [Fact]
@@ -61,7 +61,7 @@ public class LoansMemberLimitConcurrentApiTests : IClassFixture<ConcurrentMember
     }
 
     private async Task<HttpResponseMessage> CheckoutAsync(Guid memberId, Guid copyId) =>
-        await _client.PostAsJsonAsync("/api/loans/checkout", new CheckoutRequest
+        await _client.PostAsJsonWithCsrfAsync("/api/loans/checkout", new CheckoutRequest
         {
             MemberId = memberId,
             BookCopyId = copyId
@@ -78,7 +78,7 @@ public class LoansMemberLimitConcurrentApiTests : IClassFixture<ConcurrentMember
     private async Task<MemberDto> CreateMemberAsync()
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
-        var response = await _client.PostAsJsonAsync("/api/members", new CreateMemberRequest
+        var response = await _client.PostAsJsonWithCsrfAsync("/api/members", new CreateMemberRequest
         {
             MemberNumber = $"MC{Guid.NewGuid():N}"[..12],
             FirstName = "Concurrent",
@@ -93,7 +93,7 @@ public class LoansMemberLimitConcurrentApiTests : IClassFixture<ConcurrentMember
     private async Task<Guid> CreateCopyAsync(string title)
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
-        var bookResponse = await _client.PostAsJsonAsync("/api/books", new CreateBookRequest
+        var bookResponse = await _client.PostAsJsonWithCsrfAsync("/api/books", new CreateBookRequest
         {
             Title = $"{title}-{suffix}",
             Isbn = $"978-mc-{suffix}",
@@ -102,7 +102,7 @@ public class LoansMemberLimitConcurrentApiTests : IClassFixture<ConcurrentMember
         var book = await bookResponse.Content.ReadFromJsonAsync<BookDto>();
         Assert.NotNull(book);
 
-        var copyResponse = await _client.PostAsJsonAsync($"/api/books/{book.Id}/copies", new CreateBookCopyRequest
+        var copyResponse = await _client.PostAsJsonWithCsrfAsync($"/api/books/{book.Id}/copies", new CreateBookCopyRequest
         {
             Barcode = $"MC-{suffix}"
         });

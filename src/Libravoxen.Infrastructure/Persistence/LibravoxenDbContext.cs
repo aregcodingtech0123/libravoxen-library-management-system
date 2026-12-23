@@ -1,9 +1,13 @@
 using Libravoxen.Domain.Entities;
+using Libravoxen.Infrastructure.Identity;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace Libravoxen.Infrastructure.Persistence;
 
-public partial class LibravoxenDbContext(DbContextOptions<LibravoxenDbContext> options) : DbContext(options)
+public partial class LibravoxenDbContext(DbContextOptions<LibravoxenDbContext> options)
+    : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>(options)
 {
     public DbSet<Book> Books => Set<Book>();
 

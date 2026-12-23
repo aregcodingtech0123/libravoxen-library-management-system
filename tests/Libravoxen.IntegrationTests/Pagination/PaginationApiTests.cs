@@ -19,7 +19,7 @@ public sealed class PaginationApiTests : IClassFixture<LibravoxenWebApplicationF
 
     public PaginationApiTests(LibravoxenWebApplicationFactory factory)
     {
-        _client = factory.CreateClient();
+        _client = factory.CreateAuthenticatedAdminClientAsync().GetAwaiter().GetResult();
         _services = factory.Services;
     }
 
@@ -88,7 +88,7 @@ public sealed class PaginationApiTests : IClassFixture<LibravoxenWebApplicationF
     public async Task Members_IncludesInactiveMembersInPagedList()
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
-        var create = await _client.PostAsJsonAsync("/api/members", new CreateMemberRequest
+        var create = await _client.PostAsJsonWithCsrfAsync("/api/members", new CreateMemberRequest
         {
             MemberNumber = $"PG{Guid.NewGuid():N}"[..12],
             FirstName = "Page",
@@ -98,7 +98,7 @@ public sealed class PaginationApiTests : IClassFixture<LibravoxenWebApplicationF
         var member = await create.Content.ReadFromJsonAsync<MemberDto>();
         Assert.NotNull(member);
 
-        Assert.Equal(HttpStatusCode.NoContent, (await _client.DeleteAsync($"/api/members/{member.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await _client.DeleteWithCsrfAsync($"/api/members/{member.Id}")).StatusCode);
 
         var page = await _client.GetFromJsonAsync<PagedResult<MemberDto>>("/api/members?page=1&pageSize=100");
         Assert.NotNull(page);
@@ -137,7 +137,7 @@ public sealed class PaginationApiTests : IClassFixture<LibravoxenWebApplicationF
     private async Task<Guid> CreateBookAsync(string title)
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
-        var response = await _client.PostAsJsonAsync("/api/books", new CreateBookRequest
+        var response = await _client.PostAsJsonWithCsrfAsync("/api/books", new CreateBookRequest
         {
             Title = title,
             Isbn = $"978-pg-{suffix}",
@@ -155,7 +155,7 @@ public sealed class PaginationApiTests : IClassFixture<LibravoxenWebApplicationF
         var db = scope.ServiceProvider.GetRequiredService<LibravoxenDbContext>();
 
         var suffix = Guid.NewGuid().ToString("N")[..8];
-        var memberResponse = await _client.PostAsJsonAsync("/api/members", new CreateMemberRequest
+        var memberResponse = await _client.PostAsJsonWithCsrfAsync("/api/members", new CreateMemberRequest
         {
             MemberNumber = $"PL{Guid.NewGuid():N}"[..12],
             FirstName = "Loan",
@@ -197,7 +197,7 @@ public sealed class PaginationApiTests : IClassFixture<LibravoxenWebApplicationF
     {
         var bookId = await CreateBookAsync(title);
         var suffix = Guid.NewGuid().ToString("N")[..8];
-        var copyResponse = await _client.PostAsJsonAsync($"/api/books/{bookId}/copies", new CreateBookCopyRequest
+        var copyResponse = await _client.PostAsJsonWithCsrfAsync($"/api/books/{bookId}/copies", new CreateBookCopyRequest
         {
             Barcode = $"PG-{suffix}"
         });

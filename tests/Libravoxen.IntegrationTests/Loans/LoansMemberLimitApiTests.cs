@@ -15,7 +15,7 @@ public class LoansMemberLimitApiTests : IClassFixture<FixedTimeWebApplicationFac
 
     public LoansMemberLimitApiTests(FixedTimeWebApplicationFactory factory)
     {
-        _client = factory.CreateClient();
+        _client = factory.CreateAuthenticatedAdminClientAsync().GetAwaiter().GetResult();
     }
 
     [Fact]
@@ -67,7 +67,7 @@ public class LoansMemberLimitApiTests : IClassFixture<FixedTimeWebApplicationFac
         Assert.Equal(HttpStatusCode.Conflict, blocked.StatusCode);
 
         Assert.NotNull(firstLoanId);
-        Assert.Equal(HttpStatusCode.OK, (await _client.PostAsync($"/api/loans/{firstLoanId}/return", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await _client.PostEmptyWithCsrfAsync($"/api/loans/{firstLoanId}/return")).StatusCode);
         Assert.Equal(4, await GetActiveLoanCountAsync(member.Id));
 
         var afterReturn = await CheckoutAsync(member.Id, copies[5]);
@@ -97,7 +97,7 @@ public class LoansMemberLimitApiTests : IClassFixture<FixedTimeWebApplicationFac
     }
 
     private async Task<HttpResponseMessage> CheckoutAsync(Guid memberId, Guid copyId) =>
-        await _client.PostAsJsonAsync("/api/loans/checkout", new CheckoutRequest
+        await _client.PostAsJsonWithCsrfAsync("/api/loans/checkout", new CheckoutRequest
         {
             MemberId = memberId,
             BookCopyId = copyId
@@ -114,7 +114,7 @@ public class LoansMemberLimitApiTests : IClassFixture<FixedTimeWebApplicationFac
     private async Task<MemberDto> CreateMemberAsync()
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
-        var response = await _client.PostAsJsonAsync("/api/members", new CreateMemberRequest
+        var response = await _client.PostAsJsonWithCsrfAsync("/api/members", new CreateMemberRequest
         {
             MemberNumber = $"LM{Guid.NewGuid():N}"[..12],
             FirstName = "Limit",
@@ -129,7 +129,7 @@ public class LoansMemberLimitApiTests : IClassFixture<FixedTimeWebApplicationFac
     private async Task<Guid> CreateCopyAsync(string title)
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
-        var bookResponse = await _client.PostAsJsonAsync("/api/books", new CreateBookRequest
+        var bookResponse = await _client.PostAsJsonWithCsrfAsync("/api/books", new CreateBookRequest
         {
             Title = $"{title} {suffix}",
             Isbn = $"978-lm-{suffix}",
@@ -138,7 +138,7 @@ public class LoansMemberLimitApiTests : IClassFixture<FixedTimeWebApplicationFac
         var book = await bookResponse.Content.ReadFromJsonAsync<BookDto>();
         Assert.NotNull(book);
 
-        var copyResponse = await _client.PostAsJsonAsync($"/api/books/{book.Id}/copies", new CreateBookCopyRequest
+        var copyResponse = await _client.PostAsJsonWithCsrfAsync($"/api/books/{book.Id}/copies", new CreateBookCopyRequest
         {
             Barcode = $"LM-{suffix}"
         });

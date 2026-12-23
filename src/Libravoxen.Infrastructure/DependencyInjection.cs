@@ -1,8 +1,16 @@
+using Libravoxen.Application.Auth;
+using Libravoxen.Application.Identity;
+using Libravoxen.Application.Users;
 using Libravoxen.Application.Books;
 using Libravoxen.Application.Loans;
 using Libravoxen.Application.Members;
+using Libravoxen.Infrastructure.Auth;
+using Libravoxen.Infrastructure.Identity;
+using Libravoxen.Infrastructure.Options;
 using Libravoxen.Infrastructure.Persistence;
 using Libravoxen.Infrastructure.Repositories;
+using Libravoxen.Infrastructure.Users;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -22,9 +30,33 @@ public static class DependencyInjection
         services.AddDbContext<LibravoxenDbContext>(options =>
             options.UseSqlite(connectionString));
 
+        services.Configure<BootstrapAdminOptions>(configuration.GetSection(BootstrapAdminOptions.SectionName));
+
+        services
+            .AddIdentity<ApplicationUser, IdentityRole<Guid>>(options =>
+            {
+                options.User.RequireUniqueEmail = true;
+
+                options.Password.RequiredLength = 12;
+                options.Password.RequireDigit = true;
+                options.Password.RequireLowercase = true;
+                options.Password.RequireUppercase = true;
+                options.Password.RequireNonAlphanumeric = true;
+
+                options.Lockout.MaxFailedAccessAttempts = 5;
+                options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+                options.Lockout.AllowedForNewUsers = true;
+            })
+            .AddEntityFrameworkStores<LibravoxenDbContext>()
+            .AddDefaultTokenProviders();
+
         services.AddScoped<IBookRepository, BookRepository>();
         services.AddScoped<IMemberRepository, MemberRepository>();
         services.AddScoped<ILoanRepository, LoanRepository>();
+
+        services.AddScoped<IAuthenticationService, AuthenticationService>();
+        services.AddScoped<ISystemAccountService, SystemAccountService>();
+        services.AddScoped<IIdentityBootstrap, IdentityBootstrap>();
 
         return services;
     }

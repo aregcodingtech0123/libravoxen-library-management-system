@@ -11,7 +11,7 @@ public class ProblemDetailsApiTests : IClassFixture<LibravoxenWebApplicationFact
     private readonly HttpClient _client;
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
 
-    public ProblemDetailsApiTests(LibravoxenWebApplicationFactory factory) => _client = factory.CreateClient();
+    public ProblemDetailsApiTests(LibravoxenWebApplicationFactory factory) => _client = factory.CreateAuthenticatedAdminClientAsync().GetAwaiter().GetResult();
 
     [Fact]
     public async Task GetBook_WhenNotFound_ReturnsProblemDetailsWithTraceId()
@@ -33,7 +33,7 @@ public class ProblemDetailsApiTests : IClassFixture<LibravoxenWebApplicationFact
     [Fact]
     public async Task CreateMember_WhenEmailInvalid_ReturnsValidationProblemDetails()
     {
-        var response = await _client.PostAsJsonAsync("/api/members", new
+        var response = await _client.PostAsJsonWithCsrfAsync("/api/members", new
         {
             memberNumber = $"M{Guid.NewGuid():N}"[..10],
             firstName = "Test",
@@ -69,10 +69,10 @@ public class ProblemDetailsApiTests : IClassFixture<LibravoxenWebApplicationFact
         var copyId = await AddCopyAsync(bookId);
         var memberId = await CreateMemberAsync();
 
-        var first = await _client.PostAsJsonAsync("/api/loans/checkout", new { memberId, bookCopyId = copyId });
+        var first = await _client.PostAsJsonWithCsrfAsync("/api/loans/checkout", new { memberId, bookCopyId = copyId });
         Assert.Equal(HttpStatusCode.Created, first.StatusCode);
 
-        var second = await _client.PostAsJsonAsync("/api/loans/checkout", new { memberId, bookCopyId = copyId });
+        var second = await _client.PostAsJsonWithCsrfAsync("/api/loans/checkout", new { memberId, bookCopyId = copyId });
         Assert.Equal(HttpStatusCode.Conflict, second.StatusCode);
         var problem = await second.Content.ReadFromJsonAsync<JsonElement>(JsonOptions);
         Assert.Equal(409, problem.GetProperty("status").GetInt32());
@@ -89,7 +89,7 @@ public class ProblemDetailsApiTests : IClassFixture<LibravoxenWebApplicationFact
 
     private async Task<Guid> CreateBookAsync()
     {
-        var response = await _client.PostAsJsonAsync("/api/books", new
+        var response = await _client.PostAsJsonWithCsrfAsync("/api/books", new
         {
             title = $"M7 {Guid.NewGuid():N}",
             isbn = $"978{Guid.NewGuid():N}"[..13],
@@ -103,7 +103,7 @@ public class ProblemDetailsApiTests : IClassFixture<LibravoxenWebApplicationFact
 
     private async Task<Guid> AddCopyAsync(Guid bookId)
     {
-        var response = await _client.PostAsJsonAsync($"/api/books/{bookId}/copies", new { barcode = $"C{Guid.NewGuid():N}"[..12] });
+        var response = await _client.PostAsJsonWithCsrfAsync($"/api/books/{bookId}/copies", new { barcode = $"C{Guid.NewGuid():N}"[..12] });
         response.EnsureSuccessStatusCode();
         var copy = await response.Content.ReadFromJsonAsync<JsonElement>(JsonOptions);
         return copy.GetProperty("id").GetGuid();
@@ -111,7 +111,7 @@ public class ProblemDetailsApiTests : IClassFixture<LibravoxenWebApplicationFact
 
     private async Task<Guid> CreateMemberAsync()
     {
-        var response = await _client.PostAsJsonAsync("/api/members", new
+        var response = await _client.PostAsJsonWithCsrfAsync("/api/members", new
         {
             memberNumber = $"M{Guid.NewGuid():N}"[..10],
             firstName = "Member",

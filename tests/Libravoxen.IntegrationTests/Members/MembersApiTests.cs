@@ -12,13 +12,13 @@ public class MembersApiTests : IClassFixture<LibravoxenWebApplicationFactory>
 
     public MembersApiTests(LibravoxenWebApplicationFactory factory)
     {
-        _client = factory.CreateClient();
+        _client = factory.CreateAuthenticatedAdminClientAsync().GetAwaiter().GetResult();
     }
 
     [Fact]
     public async Task MemberEndpoints_CrudDeactivate_AndValidation_Work()
     {
-        var create = await _client.PostAsJsonAsync("/api/members", new CreateMemberRequest
+        var create = await _client.PostAsJsonWithCsrfAsync("/api/members", new CreateMemberRequest
         {
             MemberNumber = "MEM-100",
             FirstName = "Grace",
@@ -31,7 +31,7 @@ public class MembersApiTests : IClassFixture<LibravoxenWebApplicationFactory>
         Assert.True(created.IsActive);
         Assert.Equal("grace.hopper@example.com", created.Email);
 
-        var invalidEmail = await _client.PostAsJsonAsync("/api/members", new CreateMemberRequest
+        var invalidEmail = await _client.PostAsJsonWithCsrfAsync("/api/members", new CreateMemberRequest
         {
             MemberNumber = "MEM-101",
             FirstName = "Bad",
@@ -40,7 +40,7 @@ public class MembersApiTests : IClassFixture<LibravoxenWebApplicationFactory>
         });
         Assert.Equal(HttpStatusCode.BadRequest, invalidEmail.StatusCode);
 
-        var duplicateNumber = await _client.PostAsJsonAsync("/api/members", new CreateMemberRequest
+        var duplicateNumber = await _client.PostAsJsonWithCsrfAsync("/api/members", new CreateMemberRequest
         {
             MemberNumber = "MEM-100",
             FirstName = "Other",
@@ -49,7 +49,7 @@ public class MembersApiTests : IClassFixture<LibravoxenWebApplicationFactory>
         });
         Assert.Equal(HttpStatusCode.Conflict, duplicateNumber.StatusCode);
 
-        var duplicateEmail = await _client.PostAsJsonAsync("/api/members", new CreateMemberRequest
+        var duplicateEmail = await _client.PostAsJsonWithCsrfAsync("/api/members", new CreateMemberRequest
         {
             MemberNumber = "MEM-102",
             FirstName = "Other",
@@ -62,7 +62,7 @@ public class MembersApiTests : IClassFixture<LibravoxenWebApplicationFactory>
         Assert.NotNull(list);
         Assert.Contains(list.Items, m => m.Id == created.Id);
 
-        var update = await _client.PutAsJsonAsync($"/api/members/{created.Id}", new UpdateMemberRequest
+        var update = await _client.PutAsJsonWithCsrfAsync($"/api/members/{created.Id}", new UpdateMemberRequest
         {
             MemberNumber = "MEM-100",
             FirstName = "Grace",
@@ -74,14 +74,14 @@ public class MembersApiTests : IClassFixture<LibravoxenWebApplicationFactory>
         Assert.NotNull(updated);
         Assert.Equal("grace.b.hopper@example.com", updated.Email);
 
-        var deactivate = await _client.DeleteAsync($"/api/members/{created.Id}");
+        var deactivate = await _client.DeleteWithCsrfAsync($"/api/members/{created.Id}");
         Assert.Equal(HttpStatusCode.NoContent, deactivate.StatusCode);
 
         var afterDeactivate = await _client.GetFromJsonAsync<MemberDto>($"/api/members/{created.Id}");
         Assert.NotNull(afterDeactivate);
         Assert.False(afterDeactivate.IsActive);
 
-        var deactivateAgain = await _client.DeleteAsync($"/api/members/{created.Id}");
+        var deactivateAgain = await _client.DeleteWithCsrfAsync($"/api/members/{created.Id}");
         Assert.Equal(HttpStatusCode.NoContent, deactivateAgain.StatusCode);
     }
 }

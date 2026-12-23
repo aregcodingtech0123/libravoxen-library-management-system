@@ -14,13 +14,13 @@ public class BooksApiTests : IClassFixture<LibravoxenWebApplicationFactory>
 
     public BooksApiTests(LibravoxenWebApplicationFactory factory)
     {
-        _client = factory.CreateClient();
+        _client = factory.CreateAuthenticatedAdminClientAsync().GetAwaiter().GetResult();
     }
 
     [Fact]
     public async Task BookCrud_AndCopies_WorkEndToEnd()
     {
-        var createResponse = await _client.PostAsJsonAsync("/api/books", new CreateBookRequest
+        var createResponse = await _client.PostAsJsonWithCsrfAsync("/api/books", new CreateBookRequest
         {
             Title = "The Hobbit",
             Isbn = "978-0-261-02172-1",
@@ -35,7 +35,7 @@ public class BooksApiTests : IClassFixture<LibravoxenWebApplicationFactory>
         var getResponse = await _client.GetAsync($"/api/books/{created.Id}");
         Assert.Equal(HttpStatusCode.OK, getResponse.StatusCode);
 
-        var updateResponse = await _client.PutAsJsonAsync($"/api/books/{created.Id}", new UpdateBookRequest
+        var updateResponse = await _client.PutAsJsonWithCsrfAsync($"/api/books/{created.Id}", new UpdateBookRequest
         {
             Title = "The Hobbit",
             Isbn = "978-0-261-02172-1",
@@ -44,13 +44,13 @@ public class BooksApiTests : IClassFixture<LibravoxenWebApplicationFactory>
         });
         Assert.Equal(HttpStatusCode.OK, updateResponse.StatusCode);
 
-        var copyResponse = await _client.PostAsJsonAsync($"/api/books/{created.Id}/copies", new CreateBookCopyRequest
+        var copyResponse = await _client.PostAsJsonWithCsrfAsync($"/api/books/{created.Id}/copies", new CreateBookCopyRequest
         {
             Barcode = "HB-001"
         });
         Assert.Equal(HttpStatusCode.Created, copyResponse.StatusCode);
 
-        var duplicateBarcode = await _client.PostAsJsonAsync($"/api/books/{created.Id}/copies", new CreateBookCopyRequest
+        var duplicateBarcode = await _client.PostAsJsonWithCsrfAsync($"/api/books/{created.Id}/copies", new CreateBookCopyRequest
         {
             Barcode = "HB-001"
         });
@@ -66,7 +66,7 @@ public class BooksApiTests : IClassFixture<LibravoxenWebApplicationFactory>
         Assert.NotNull(list);
         Assert.Contains(list.Items, b => b.Id == created.Id && b.CopyCount == 1);
 
-        var deleteResponse = await _client.DeleteAsync($"/api/books/{created.Id}");
+        var deleteResponse = await _client.DeleteWithCsrfAsync($"/api/books/{created.Id}");
         Assert.Equal(HttpStatusCode.NoContent, deleteResponse.StatusCode);
 
         var missing = await _client.GetAsync($"/api/books/{created.Id}");
@@ -80,7 +80,7 @@ public class BooksApiTests : IClassFixture<LibravoxenWebApplicationFactory>
 
         foreach (var title in new[] { $"CopyCount-A-{suffix}", $"CopyCount-B-{suffix}" })
         {
-            var filler = await _client.PostAsJsonAsync("/api/books", new CreateBookRequest
+            var filler = await _client.PostAsJsonWithCsrfAsync("/api/books", new CreateBookRequest
             {
                 Title = title,
                 Isbn = $"978-fill-{title}",
@@ -89,7 +89,7 @@ public class BooksApiTests : IClassFixture<LibravoxenWebApplicationFactory>
             Assert.Equal(HttpStatusCode.Created, filler.StatusCode);
         }
 
-        var multiCopyBookResponse = await _client.PostAsJsonAsync("/api/books", new CreateBookRequest
+        var multiCopyBookResponse = await _client.PostAsJsonWithCsrfAsync("/api/books", new CreateBookRequest
         {
             Title = $"CopyCount-C-{suffix}",
             Isbn = $"978-multi-{suffix}",
@@ -102,7 +102,7 @@ public class BooksApiTests : IClassFixture<LibravoxenWebApplicationFactory>
 
         for (var i = 0; i < 3; i++)
         {
-            var copyResponse = await _client.PostAsJsonAsync(
+            var copyResponse = await _client.PostAsJsonWithCsrfAsync(
                 $"/api/books/{multiCopyBook.Id}/copies",
                 new CreateBookCopyRequest { Barcode = $"CC-{suffix}-{i}" });
             Assert.Equal(HttpStatusCode.Created, copyResponse.StatusCode);
@@ -123,7 +123,7 @@ public class BooksApiTests : IClassFixture<LibravoxenWebApplicationFactory>
     public async Task DeleteBook_WhenLoanHistoryExists_ReturnsConflictAndPreservesData()
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
-        var createBookResponse = await _client.PostAsJsonAsync("/api/books", new CreateBookRequest
+        var createBookResponse = await _client.PostAsJsonWithCsrfAsync("/api/books", new CreateBookRequest
         {
             Title = "Loan History Book",
             Isbn = $"978-hist-{suffix}",
@@ -133,7 +133,7 @@ public class BooksApiTests : IClassFixture<LibravoxenWebApplicationFactory>
         var book = await createBookResponse.Content.ReadFromJsonAsync<BookDto>();
         Assert.NotNull(book);
 
-        var copyResponse = await _client.PostAsJsonAsync($"/api/books/{book.Id}/copies", new CreateBookCopyRequest
+        var copyResponse = await _client.PostAsJsonWithCsrfAsync($"/api/books/{book.Id}/copies", new CreateBookCopyRequest
         {
             Barcode = $"HIST-{suffix}"
         });
@@ -141,7 +141,7 @@ public class BooksApiTests : IClassFixture<LibravoxenWebApplicationFactory>
         var copy = await copyResponse.Content.ReadFromJsonAsync<BookCopyDto>();
         Assert.NotNull(copy);
 
-        var memberResponse = await _client.PostAsJsonAsync("/api/members", new CreateMemberRequest
+        var memberResponse = await _client.PostAsJsonWithCsrfAsync("/api/members", new CreateMemberRequest
         {
             MemberNumber = $"HM{Guid.NewGuid():N}"[..12],
             FirstName = "History",
@@ -151,7 +151,7 @@ public class BooksApiTests : IClassFixture<LibravoxenWebApplicationFactory>
         var member = await memberResponse.Content.ReadFromJsonAsync<MemberDto>();
         Assert.NotNull(member);
 
-        var checkoutResponse = await _client.PostAsJsonAsync("/api/loans/checkout", new CheckoutRequest
+        var checkoutResponse = await _client.PostAsJsonWithCsrfAsync("/api/loans/checkout", new CheckoutRequest
         {
             MemberId = member.Id,
             BookCopyId = copy.Id
@@ -160,7 +160,7 @@ public class BooksApiTests : IClassFixture<LibravoxenWebApplicationFactory>
         var loan = await checkoutResponse.Content.ReadFromJsonAsync<LoanDto>();
         Assert.NotNull(loan);
 
-        var deleteResponse = await _client.DeleteAsync($"/api/books/{book.Id}");
+        var deleteResponse = await _client.DeleteWithCsrfAsync($"/api/books/{book.Id}");
         Assert.Equal(HttpStatusCode.Conflict, deleteResponse.StatusCode);
 
         Assert.Equal(HttpStatusCode.OK, (await _client.GetAsync($"/api/books/{book.Id}")).StatusCode);
@@ -184,8 +184,8 @@ public class BooksApiTests : IClassFixture<LibravoxenWebApplicationFactory>
             Author = "Author"
         };
 
-        Assert.Equal(HttpStatusCode.Created, (await _client.PostAsJsonAsync("/api/books", request)).StatusCode);
-        var second = await _client.PostAsJsonAsync("/api/books", new CreateBookRequest
+        Assert.Equal(HttpStatusCode.Created, (await _client.PostAsJsonWithCsrfAsync("/api/books", request)).StatusCode);
+        var second = await _client.PostAsJsonWithCsrfAsync("/api/books", new CreateBookRequest
         {
             Title = "Book B",
             Isbn = request.Isbn,

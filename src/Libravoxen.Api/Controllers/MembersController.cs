@@ -1,6 +1,8 @@
 using Libravoxen.Application.Common.Pagination;
+using Libravoxen.Application.Identity;
 using Libravoxen.Application.Members;
 using Libravoxen.Application.Members.Dtos;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Libravoxen.Api.Controllers;
@@ -10,6 +12,7 @@ namespace Libravoxen.Api.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/[controller]")]
+[Authorize(Policy = AuthorizationPolicies.LibraryStaff)]
 [Produces("application/json")]
 public class MembersController(IMemberService memberService) : ControllerBase
 {

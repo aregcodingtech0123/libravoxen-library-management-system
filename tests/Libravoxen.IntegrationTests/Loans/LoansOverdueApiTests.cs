@@ -21,7 +21,7 @@ public class LoansOverdueApiTests : IClassFixture<FixedTimeWebApplicationFactory
 
     public LoansOverdueApiTests(FixedTimeWebApplicationFactory factory)
     {
-        _client = factory.CreateClient();
+        _client = factory.CreateAuthenticatedAdminClientAsync().GetAwaiter().GetResult();
         _services = factory.Services;
     }
 
@@ -83,7 +83,7 @@ public class LoansOverdueApiTests : IClassFixture<FixedTimeWebApplicationFactory
         var member = await CreateMemberAsync();
         var copyId = await CreateBookCopyAsync();
 
-        var checkout = await _client.PostAsJsonAsync("/api/loans/checkout", new CheckoutRequest
+        var checkout = await _client.PostAsJsonWithCsrfAsync("/api/loans/checkout", new CheckoutRequest
         {
             MemberId = member.Id,
             BookCopyId = copyId
@@ -143,7 +143,7 @@ public class LoansOverdueApiTests : IClassFixture<FixedTimeWebApplicationFactory
 
     private async Task<MemberDto> CreateMemberAsync()
     {
-        var response = await _client.PostAsJsonAsync("/api/members", new CreateMemberRequest
+        var response = await _client.PostAsJsonWithCsrfAsync("/api/members", new CreateMemberRequest
         {
             MemberNumber = $"OD-{Guid.NewGuid():N}"[..12],
             FirstName = "Overdue",
@@ -157,7 +157,7 @@ public class LoansOverdueApiTests : IClassFixture<FixedTimeWebApplicationFactory
 
     private async Task<Guid> CreateBookCopyAsync()
     {
-        var bookResponse = await _client.PostAsJsonAsync("/api/books", new CreateBookRequest
+        var bookResponse = await _client.PostAsJsonWithCsrfAsync("/api/books", new CreateBookRequest
         {
             Title = "Overdue Seed Book",
             Isbn = $"978-{Guid.NewGuid():N}"[..13],
@@ -166,7 +166,7 @@ public class LoansOverdueApiTests : IClassFixture<FixedTimeWebApplicationFactory
         var book = await bookResponse.Content.ReadFromJsonAsync<BookDto>();
         Assert.NotNull(book);
 
-        var copyResponse = await _client.PostAsJsonAsync($"/api/books/{book.Id}/copies", new CreateBookCopyRequest
+        var copyResponse = await _client.PostAsJsonWithCsrfAsync($"/api/books/{book.Id}/copies", new CreateBookCopyRequest
         {
             Barcode = $"OD-{Guid.NewGuid():N}"[..12]
         });

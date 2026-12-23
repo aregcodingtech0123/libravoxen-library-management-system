@@ -11,7 +11,7 @@ public class CorrelationIdApiTests : IClassFixture<LibravoxenWebApplicationFacto
     private readonly HttpClient _client;
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
 
-    public CorrelationIdApiTests(LibravoxenWebApplicationFactory factory) => _client = factory.CreateClient();
+    public CorrelationIdApiTests(LibravoxenWebApplicationFactory factory) => _client = factory.CreateAuthenticatedAdminClientAsync().GetAwaiter().GetResult();
 
     [Fact]
     public async Task Response_WhenHeaderMissing_GeneratesCorrelationId()

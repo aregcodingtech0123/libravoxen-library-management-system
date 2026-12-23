@@ -14,7 +14,7 @@ public class LoansCheckoutApiTests : IClassFixture<FixedTimeWebApplicationFactor
 
     public LoansCheckoutApiTests(FixedTimeWebApplicationFactory factory)
     {
-        _client = factory.CreateClient();
+        _client = factory.CreateAuthenticatedAdminClientAsync().GetAwaiter().GetResult();
     }
 
     [Fact]
@@ -22,7 +22,7 @@ public class LoansCheckoutApiTests : IClassFixture<FixedTimeWebApplicationFactor
     {
         var (memberId, copyId, copyBarcode) = await SeedMemberAndCopyAsync();
 
-        var response = await _client.PostAsJsonAsync("/api/loans/checkout", new CheckoutRequest
+        var response = await _client.PostAsJsonWithCsrfAsync("/api/loans/checkout", new CheckoutRequest
         {
             MemberId = memberId,
             BookCopyId = copyId
@@ -46,13 +46,13 @@ public class LoansCheckoutApiTests : IClassFixture<FixedTimeWebApplicationFactor
     {
         var (memberId, copyId, _) = await SeedMemberAndCopyAsync();
 
-        Assert.Equal(HttpStatusCode.Created, (await _client.PostAsJsonAsync("/api/loans/checkout", new CheckoutRequest
+        Assert.Equal(HttpStatusCode.Created, (await _client.PostAsJsonWithCsrfAsync("/api/loans/checkout", new CheckoutRequest
         {
             MemberId = memberId,
             BookCopyId = copyId
         })).StatusCode);
 
-        var second = await _client.PostAsJsonAsync("/api/loans/checkout", new CheckoutRequest
+        var second = await _client.PostAsJsonWithCsrfAsync("/api/loans/checkout", new CheckoutRequest
         {
             MemberId = memberId,
             BookCopyId = copyId
@@ -64,10 +64,10 @@ public class LoansCheckoutApiTests : IClassFixture<FixedTimeWebApplicationFactor
     public async Task Checkout_WhenMemberInactive_ReturnsConflict()
     {
         var (memberId, copyId, _) = await SeedMemberAndCopyAsync();
-        var deactivate = await _client.DeleteAsync($"/api/members/{memberId}");
+        var deactivate = await _client.DeleteWithCsrfAsync($"/api/members/{memberId}");
         Assert.Equal(HttpStatusCode.NoContent, deactivate.StatusCode);
 
-        var response = await _client.PostAsJsonAsync("/api/loans/checkout", new CheckoutRequest
+        var response = await _client.PostAsJsonWithCsrfAsync("/api/loans/checkout", new CheckoutRequest
         {
             MemberId = memberId,
             BookCopyId = copyId
@@ -80,7 +80,7 @@ public class LoansCheckoutApiTests : IClassFixture<FixedTimeWebApplicationFactor
     {
         var (_, copyId, _) = await SeedMemberAndCopyAsync();
 
-        var response = await _client.PostAsJsonAsync("/api/loans/checkout", new CheckoutRequest
+        var response = await _client.PostAsJsonWithCsrfAsync("/api/loans/checkout", new CheckoutRequest
         {
             MemberId = Guid.NewGuid(),
             BookCopyId = copyId
@@ -93,7 +93,7 @@ public class LoansCheckoutApiTests : IClassFixture<FixedTimeWebApplicationFactor
     {
         var (memberId, _, _) = await SeedMemberAndCopyAsync();
 
-        var response = await _client.PostAsJsonAsync("/api/loans/checkout", new CheckoutRequest
+        var response = await _client.PostAsJsonWithCsrfAsync("/api/loans/checkout", new CheckoutRequest
         {
             MemberId = memberId,
             BookCopyId = Guid.NewGuid()
@@ -104,7 +104,7 @@ public class LoansCheckoutApiTests : IClassFixture<FixedTimeWebApplicationFactor
     [Fact]
     public async Task Checkout_WhenMemberIdEmpty_ReturnsBadRequest()
     {
-        var response = await _client.PostAsJsonAsync("/api/loans/checkout", new
+        var response = await _client.PostAsJsonWithCsrfAsync("/api/loans/checkout", new
         {
             memberId = Guid.Empty,
             bookCopyId = Guid.NewGuid()
@@ -115,7 +115,7 @@ public class LoansCheckoutApiTests : IClassFixture<FixedTimeWebApplicationFactor
     [Fact]
     public async Task Checkout_WhenMemberIdMissing_ReturnsBadRequest()
     {
-        var response = await _client.PostAsJsonAsync("/api/loans/checkout", new
+        var response = await _client.PostAsJsonWithCsrfAsync("/api/loans/checkout", new
         {
             bookCopyId = Guid.NewGuid()
         });
@@ -124,7 +124,7 @@ public class LoansCheckoutApiTests : IClassFixture<FixedTimeWebApplicationFactor
 
     private async Task<(Guid MemberId, Guid CopyId, string CopyBarcode)> SeedMemberAndCopyAsync()
     {
-        var memberResponse = await _client.PostAsJsonAsync("/api/members", new CreateMemberRequest
+        var memberResponse = await _client.PostAsJsonWithCsrfAsync("/api/members", new CreateMemberRequest
         {
             MemberNumber = $"CO-{Guid.NewGuid():N}"[..10],
             FirstName = "Check",
@@ -134,7 +134,7 @@ public class LoansCheckoutApiTests : IClassFixture<FixedTimeWebApplicationFactor
         var member = await memberResponse.Content.ReadFromJsonAsync<MemberDto>();
         Assert.NotNull(member);
 
-        var bookResponse = await _client.PostAsJsonAsync("/api/books", new CreateBookRequest
+        var bookResponse = await _client.PostAsJsonWithCsrfAsync("/api/books", new CreateBookRequest
         {
             Title = "Checkout Book",
             Isbn = $"978-{Guid.NewGuid():N}"[..13],
@@ -144,7 +144,7 @@ public class LoansCheckoutApiTests : IClassFixture<FixedTimeWebApplicationFactor
         Assert.NotNull(book);
 
         var barcode = $"CO-{Guid.NewGuid():N}"[..12];
-        var copyResponse = await _client.PostAsJsonAsync($"/api/books/{book.Id}/copies", new CreateBookCopyRequest
+        var copyResponse = await _client.PostAsJsonWithCsrfAsync($"/api/books/{book.Id}/copies", new CreateBookCopyRequest
         {
             Barcode = barcode
         });

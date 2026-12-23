@@ -12,16 +12,17 @@ public class ConcurrentCheckoutWebApplicationFactory : LibravoxenWebApplicationF
 {
     public CheckoutConcurrencyGate Gate { get; } = new();
 
+    protected override string SqlitePath { get; } = Path.Combine(
+        Path.GetTempPath(),
+        $"libravoxen-concurrent-checkout-{Guid.NewGuid():N}.db");
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-        var sqlitePath = Path.Combine(
-            Path.GetTempPath(),
-            $"libravoxen-concurrent-checkout-{Guid.NewGuid():N}.db");
-
         builder.UseEnvironment("Development");
         builder.UseSetting(
             "ConnectionStrings:DefaultConnection",
-            $"Data Source={sqlitePath};Default Timeout=30");
+            $"Data Source={SqlitePath};Default Timeout=30");
+        ConfigureBootstrapAdmin(builder);
 
         builder.ConfigureTestServices(services =>
         {

@@ -18,6 +18,8 @@ public sealed class StandardErrorResponsesOperationFilter : IOperationFilter
 
         AddProblem(operation, "400", "Bad Request — validation failure (`ValidationProblemDetails` with `errors`) or business rule violation.");
         AddProblem(operation, "404", "Not Found — the requested resource does not exist.");
+        AddProblem(operation, "401", "Unauthorized — authentication is required or the session is invalid.");
+        AddProblem(operation, "403", "Forbidden — the authenticated account does not have permission for this operation.");
         AddProblem(operation, "409", "Conflict — the request conflicts with current state (for example duplicate checkout or active loan limit).");
         AddProblem(operation, "500", "Internal Server Error — unexpected failure; response detail is generic and does not expose internals.");
     }

@@ -7,7 +7,7 @@ public class OpenApiDocumentationTests : IClassFixture<LibravoxenWebApplicationF
 {
     private readonly HttpClient _client;
 
-    public OpenApiDocumentationTests(LibravoxenWebApplicationFactory factory) => _client = factory.CreateClient();
+    public OpenApiDocumentationTests(LibravoxenWebApplicationFactory factory) => _client = factory.CreateAuthenticatedAdminClientAsync().GetAwaiter().GetResult();
 
     [Fact]
     public async Task SwaggerDocument_IncludesPaginationLoanFiltersAndPagedResultMetadata()

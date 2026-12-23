@@ -1,6 +1,8 @@
 using Libravoxen.Application.Common.Pagination;
+using Libravoxen.Application.Identity;
 using Libravoxen.Application.Loans;
 using Libravoxen.Application.Loans.Dtos;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Libravoxen.Api.Controllers;
@@ -11,6 +13,7 @@ namespace Libravoxen.Api.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/[controller]")]
+[Authorize(Policy = AuthorizationPolicies.LibraryStaff)]
 [Produces("application/json")]
 public class LoansController(ILoanService loanService) : ControllerBase
 {
