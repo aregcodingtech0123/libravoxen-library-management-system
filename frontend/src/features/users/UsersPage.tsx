@@ -108,7 +108,9 @@ export function UsersPage() {
       </div>
 
       {listQuery.isLoading && <LoadingBlock />}
-      {listQuery.isError && <ErrorBlock error={listQuery.error} />}
+      {listQuery.isError && (
+        <ErrorBlock error={listQuery.error} onRetry={() => void listQuery.refetch()} />
+      )}
       {listQuery.isSuccess && listQuery.data.items.length === 0 && (
         <EmptyBlock message="No staff accounts found." />
       )}

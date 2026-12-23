@@ -31,7 +31,7 @@ export function Modal({ title, open, onClose, children }: ModalProps) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="modal-title"
-        className="relative z-10 w-full max-w-lg rounded-lg border border-slate-200 bg-white p-6 shadow-lg"
+        className="relative z-10 max-h-[min(90vh,100%)] w-full max-w-lg overflow-y-auto rounded-lg border border-slate-200 bg-white p-6 shadow-lg"
       >
         <div className="mb-4 flex items-start justify-between gap-4">
           <h2 id="modal-title" className="text-lg font-semibold text-slate-900">

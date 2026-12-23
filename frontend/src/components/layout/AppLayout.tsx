@@ -25,7 +25,7 @@ function getPageTitle(pathname: string): string {
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
   [
-    'block rounded px-3 py-2 text-sm font-medium',
+    'block rounded px-3 py-2 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-800',
     isActive ? 'bg-slate-800 text-white' : 'text-slate-700 hover:bg-slate-100',
   ].join(' ')
 
@@ -54,15 +54,17 @@ export function AppLayout() {
         </Link>
         <button
           type="button"
-          className="rounded border border-slate-300 px-3 py-1 text-sm"
+          className="rounded border border-slate-300 px-3 py-1 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-800"
           onClick={() => setMenuOpen((o) => !o)}
           aria-expanded={menuOpen}
+          aria-controls="mobile-nav"
         >
           Menu
         </button>
       </header>
 
       <aside
+        id="mobile-nav"
         className={[
           'flex flex-col border-r border-slate-200 bg-white md:w-56 md:shrink-0',
           menuOpen ? 'block' : 'hidden md:flex',

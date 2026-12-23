@@ -7,6 +7,7 @@ function countQuery(key: string, fetchTotal: () => Promise<number>) {
   return {
     queryKey: ['dashboard', key] as const,
     queryFn: fetchTotal,
+    staleTime: 60_000,
   }
 }
 
@@ -42,10 +43,17 @@ export function useDashboardStats() {
   const isError = results.some((r) => r.isError)
   const error = results.find((r) => r.error)?.error
 
+  const refetch = () => {
+    for (const result of results) {
+      void result.refetch()
+    }
+  }
+
   return {
     isLoading,
     isError,
     error,
+    refetch,
     stats: {
       totalBooks: results[0].data,
       totalMembers: results[1].data,

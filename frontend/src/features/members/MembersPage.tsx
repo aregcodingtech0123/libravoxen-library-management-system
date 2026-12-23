@@ -89,7 +89,9 @@ export function MembersPage() {
       </div>
 
       {listQuery.isLoading ? <LoadingBlock /> : null}
-      {listQuery.isError ? <ErrorBlock error={listQuery.error} /> : null}
+      {listQuery.isError ? (
+        <ErrorBlock error={listQuery.error} onRetry={() => void listQuery.refetch()} />
+      ) : null}
 
       {listQuery.data ? (
         <>

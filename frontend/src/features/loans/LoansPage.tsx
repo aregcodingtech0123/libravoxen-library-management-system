@@ -57,6 +57,11 @@ export function LoansPage() {
     setPage(1)
   }
 
+  const hasActiveFilters =
+    Boolean(memberIdFilter.trim() || bookCopyIdFilter.trim()) ||
+    activeOnly !== undefined ||
+    overdueOnly
+
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
@@ -129,12 +134,21 @@ export function LoansPage() {
       </div>
 
       {listQuery.isLoading ? <LoadingBlock /> : null}
-      {listQuery.isError ? <ErrorBlock error={listQuery.error} /> : null}
+      {listQuery.isError ? (
+        <ErrorBlock error={listQuery.error} onRetry={() => void listQuery.refetch()} />
+      ) : null}
 
       {listQuery.data ? (
         <>
           {listQuery.data.items.length === 0 ? (
-            <EmptyBlock message="No loans match the current filters." />
+            <EmptyBlock
+              title={hasActiveFilters ? 'No matching loans' : 'No loans yet'}
+              message={
+                hasActiveFilters
+                  ? 'Try adjusting or clearing your filters.'
+                  : 'Check out a book to create the first loan record.'
+              }
+            />
           ) : (
             <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
               <table className="min-w-full text-left text-sm">

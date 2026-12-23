@@ -8,6 +8,7 @@ import { ProtectedRoute } from '../../components/auth/ProtectedRoute'
 import { RequireRole } from '../../components/auth/RequireRole'
 import { GuestRoute } from '../../components/auth/GuestRoute'
 import { LoginPage } from './LoginPage'
+import { AccessDeniedPage } from '../../components/auth/AccessDeniedPage'
 import { AuthProvider } from './AuthProvider'
 import * as authApi from './authApi'
 import { ROLES } from '../../types/auth'
@@ -109,8 +110,18 @@ describe('authentication flows', () => {
     })
 
     render(<TestApp initialPath="/users" />)
-    expect(await screen.findByText(/access denied/i)).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /access denied/i })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /back to dashboard/i })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Libravoxen' })).not.toBeInTheDocument()
+  })
+
+  it('access denied page offers navigation to dashboard', () => {
+    render(
+      <MemoryRouter>
+        <AccessDeniedPage />
+      </MemoryRouter>,
+    )
+    expect(screen.getByRole('link', { name: /back to dashboard/i })).toHaveAttribute('href', '/')
   })
 
   it('allows admin to access the users route', async () => {

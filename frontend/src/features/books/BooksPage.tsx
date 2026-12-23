@@ -95,7 +95,9 @@ export function BooksPage() {
       </div>
 
       {listQuery.isLoading ? <LoadingBlock /> : null}
-      {listQuery.isError ? <ErrorBlock error={listQuery.error} /> : null}
+      {listQuery.isError ? (
+        <ErrorBlock error={listQuery.error} onRetry={() => void listQuery.refetch()} />
+      ) : null}
 
       {listQuery.data ? (
         <>
@@ -263,7 +265,9 @@ function BookCopiesModal({
       {book ? (
         <>
           {copiesQuery.isLoading ? <LoadingBlock label="Loading copies…" /> : null}
-          {copiesQuery.isError ? <ErrorBlock error={copiesQuery.error} /> : null}
+          {copiesQuery.isError ? (
+            <ErrorBlock error={copiesQuery.error} onRetry={() => void copiesQuery.refetch()} />
+          ) : null}
           {copiesQuery.data ? (
             copiesQuery.data.length === 0 ? (
               <EmptyBlock message="No copies for this book yet." />

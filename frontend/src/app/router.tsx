@@ -1,23 +1,35 @@
 import { createBrowserRouter, Navigate } from 'react-router-dom'
-import { AccessDeniedPage } from '../components/auth/AccessDeniedPage'
 import { GuestRoute } from '../components/auth/GuestRoute'
 import { ProtectedRoute } from '../components/auth/ProtectedRoute'
 import { RequireRole } from '../components/auth/RequireRole'
 import { AppLayout } from '../components/layout/AppLayout'
-import { ChangePasswordPage } from '../features/auth/ChangePasswordPage'
-import { LoginPage } from '../features/auth/LoginPage'
-import { BooksPage } from '../features/books/BooksPage'
-import { DashboardPage } from '../features/dashboard/DashboardPage'
-import { LoansPage } from '../features/loans/LoansPage'
-import { MembersPage } from '../features/members/MembersPage'
-import { UsersPage } from '../features/users/UsersPage'
+import { SuspenseRoute } from '../components/routing/SuspenseRoute'
 import { ROLES } from '../types/auth'
+import {
+  AccessDeniedPage,
+  BooksPage,
+  ChangePasswordPage,
+  DashboardPage,
+  LoansPage,
+  LoginPage,
+  MembersPage,
+  UsersPage,
+} from './lazyPages'
 
 export const router = createBrowserRouter([
   {
     path: '/login',
     element: <GuestRoute />,
-    children: [{ index: true, element: <LoginPage /> }],
+    children: [
+      {
+        index: true,
+        element: (
+          <SuspenseRoute>
+            <LoginPage />
+          </SuspenseRoute>
+        ),
+      },
+    ],
   },
   {
     element: <ProtectedRoute />,
@@ -25,20 +37,64 @@ export const router = createBrowserRouter([
       {
         element: <AppLayout />,
         children: [
-          { index: true, element: <DashboardPage /> },
-          { path: 'books', element: <BooksPage /> },
-          { path: 'members', element: <MembersPage /> },
-          { path: 'loans', element: <LoansPage /> },
-          { path: 'account', element: <ChangePasswordPage /> },
+          {
+            index: true,
+            element: (
+              <SuspenseRoute>
+                <DashboardPage />
+              </SuspenseRoute>
+            ),
+          },
+          {
+            path: 'books',
+            element: (
+              <SuspenseRoute>
+                <BooksPage />
+              </SuspenseRoute>
+            ),
+          },
+          {
+            path: 'members',
+            element: (
+              <SuspenseRoute>
+                <MembersPage />
+              </SuspenseRoute>
+            ),
+          },
+          {
+            path: 'loans',
+            element: (
+              <SuspenseRoute>
+                <LoansPage />
+              </SuspenseRoute>
+            ),
+          },
+          {
+            path: 'account',
+            element: (
+              <SuspenseRoute>
+                <ChangePasswordPage />
+              </SuspenseRoute>
+            ),
+          },
           {
             path: 'users',
             element: (
               <RequireRole role={ROLES.ADMIN}>
-                <UsersPage />
+                <SuspenseRoute>
+                  <UsersPage />
+                </SuspenseRoute>
               </RequireRole>
             ),
           },
-          { path: 'access-denied', element: <AccessDeniedPage /> },
+          {
+            path: 'access-denied',
+            element: (
+              <SuspenseRoute>
+                <AccessDeniedPage />
+              </SuspenseRoute>
+            ),
+          },
         ],
       },
     ],
