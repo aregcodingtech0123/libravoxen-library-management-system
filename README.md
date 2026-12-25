@@ -297,6 +297,140 @@ npm run lint     # oxlint
 npm run test     # Vitest
 ```
 
+## Disposable QA Environment
+
+Libravoxen includes an optional **disposable QA environment** for local, browser-based testing of **Admin** and **Librarian** authorization. It is separate from normal day-to-day development: it uses its own SQLite database, API port, and launch profile. You can delete the QA database and reprovision accounts when you need a clean slate.
+
+### QA environment overview
+
+The QA stack is intended for role-based authorization testing (for example, with a browser automation tool) without touching your normal development data.
+
+- Uses a **dedicated SQLite database** under `%LOCALAPPDATA%`, not the repository-local development file.
+- Does **not** modify, migrate, or seed the normal development database (`src/Libravoxen.Api/libravoxen.db`).
+- Supports testing **Admin** vs **Librarian** API authorization (including `/api/users` restrictions).
+- QA data is **disposable**; you can remove the QA database file and run provisioning again.
+
+| Setting | Development | QA |
+|---|---|---|
+| API port | `5252` | `5253` |
+| ASP.NET environment | `Development` | `QA` |
+| Frontend command | `npm run dev` | `npm run dev:qa` |
+| Database file | `libravoxen.db` (under `src/Libravoxen.Api/` by default) | `%LOCALAPPDATA%\Libravoxen\QA\libravoxen.qa.db` |
+
+### QA database isolation
+
+- The QA SQLite database is stored at **`%LOCALAPPDATA%\Libravoxen\QA\libravoxen.qa.db`** (outside the Git repository).
+- The QA API host (`ASPNETCORE_ENVIRONMENT=QA`) injects that path at startup and runs **`EnsureQaConnectionIsolated`** guards so the process **refuses** to start if the connection resolves to the normal development database, the wrong file name, or the wrong directory.
+- **User Secrets are not loaded** for the `QA` environment (they are tied to `Development` only).
+- **Bootstrap administrator creation does not run in QA** (`BootstrapAdmin` is empty in `appsettings.QA.json`). Provision QA staff accounts with the tool below before starting the QA API.
+- EF Core **migrations apply only to whichever database the running instance is configured to use**; when you run the QA API, migrations target the QA file only.
+
+> **Important:** Never run QA reset or provisioning steps against `src/Libravoxen.Api/libravoxen.db`. Keep normal development and QA workflows separate.
+
+### QA account provisioning
+
+From the **repository root**, create or verify the two fixed local QA accounts (requires `--qa`):
+
+```powershell
+dotnet run --project tools\QaAccountProvision\Libravoxen.QaAccountProvision.csproj -- --qa
+```
+
+| Email | Display name | Role |
+|---|---|---|
+| `qa-admin@libravoxen.local` | QA Admin | `Admin` |
+| `qa-librarian@libravoxen.local` | QA Librarian | `Librarian` |
+
+**Security notes:**
+
+- Passwords are entered interactively in the terminal (masked input) when new accounts are created.
+- Passwords are **not** stored in source code or committed configuration.
+- Passwords and hashes are **not** written to application logs by this tool.
+- If an account already exists, its password is **not** reset automatically; inactive accounts are **not** reactivated silently.
+- Provisioning is **idempotent** for existing active accounts (roles are verified; missing roles may be assigned).
+- The tool **requires `--qa`** and validates the database path before any work.
+- Optional environment variables `LIBRAVOXEN_QA_ADMIN_PASSWORD` and `LIBRAVOXEN_QA_LIBRARIAN_PASSWORD` may be used only when **creating** new accounts (for example, non-interactive local automation). Treat them as secrets; clear them after use.
+
+Verify accounts without changing passwords:
+
+```powershell
+dotnet run --project tools\QaAccountProvision\Libravoxen.QaAccountProvision.csproj -- --qa --verify-only
+```
+
+Passwords must satisfy the same Identity policy as production staff accounts (minimum 12 characters, upper, lower, digit, and non-alphanumeric).
+
+### Starting the QA environment
+
+Use **two separate PowerShell terminals**. Provision QA accounts **before** starting the QA API on a new database.
+
+**Terminal 1 — QA backend**
+
+```powershell
+cd src\Libravoxen.Api
+dotnet run --launch-profile http-qa
+```
+
+QA API base URL: `http://localhost:5253`. Swagger UI is also enabled in the QA environment at `http://localhost:5253/swagger`.
+
+**Terminal 2 — QA frontend**
+
+```powershell
+cd frontend
+npm run dev:qa
+```
+
+QA frontend: `http://localhost:5173` (sign in at `http://localhost:5173/login`).
+
+The `dev:qa` script runs Vite in `qa` mode so the dev server proxies `/api` to **`http://localhost:5253`**. Optional override: set `VITE_API_PROXY_TARGET` to another API base URL before starting Vite.
+
+### Starting the normal development environment
+
+**Backend (development profile):**
+
+```powershell
+cd src\Libravoxen.Api
+dotnet run --launch-profile http
+```
+
+Normal API: `http://localhost:5252`
+
+**Frontend (default dev proxy to port 5252):**
+
+```powershell
+cd frontend
+npm run dev
+```
+
+Normal frontend: `http://localhost:5173`
+
+Both frontends use port **5173** by default, so you **cannot** run `npm run dev` and `npm run dev:qa` at the same time on the same machine without changing the Vite port. The two APIs **can** run together because they listen on **5252** and **5253**.
+
+Use bootstrap User Secrets for the development database (see [Bootstrap administrator](#bootstrap-administrator-local-development)), not the QA provisioning tool.
+
+### QA test accounts and authorization
+
+QA accounts are for **local testing only**; do not use them in shared or production environments.
+
+- **`Admin`:** full library staff access plus **staff account management** (`GET`/`POST`/`DELETE` `/api/users`).
+- **`Librarian`:** access to books, members, and loans endpoints, but **`GET /api/users` returns `403 Forbidden`**.
+- The **backend enforces authorization on every API request** regardless of frontend route guards. A `403` on a forbidden endpoint does **not** sign the user out; the session remains valid for permitted endpoints.
+
+### Resetting the disposable QA database
+
+1. **Stop** the QA API process (`http-qa` profile).
+2. Delete **only** the QA database files (not the development database):
+
+```powershell
+$qaDir = Join-Path $env:LOCALAPPDATA "Libravoxen\QA"
+
+Remove-Item "$qaDir\libravoxen.qa.db" -Force -ErrorAction SilentlyContinue
+Remove-Item "$qaDir\libravoxen.qa.db-wal" -Force -ErrorAction SilentlyContinue
+Remove-Item "$qaDir\libravoxen.qa.db-shm" -Force -ErrorAction SilentlyContinue
+```
+
+3. Run [QA account provisioning](#qa-account-provisioning) again with `--qa` to recreate roles and accounts.
+
+> **Never** point these commands at `src/Libravoxen.Api/libravoxen.db` or any path outside `%LOCALAPPDATA%\Libravoxen\QA\`.
+
 ## Testing
 
 Testing covers both application logic and API/database integration.
