@@ -1,5 +1,6 @@
 using Libravoxen.Application.Identity;
 using Libravoxen.Api.Filters;
+using Libravoxen.Infrastructure.Qa;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -20,11 +21,14 @@ public static class LibravoxenAuthenticationExtensions
             options.ValidationInterval = TimeSpan.Zero;
         });
 
+        var localHttpCookies = environment.IsDevelopment()
+            || environment.IsEnvironment(QaDatabasePaths.QaEnvironmentName);
+
         services.ConfigureApplicationCookie(options =>
         {
             options.Cookie.HttpOnly = true;
             options.Cookie.SameSite = SameSiteMode.Lax;
-            options.Cookie.SecurePolicy = environment.IsDevelopment()
+            options.Cookie.SecurePolicy = localHttpCookies
                 ? CookieSecurePolicy.SameAsRequest
                 : CookieSecurePolicy.Always;
             options.ExpireTimeSpan = TimeSpan.FromMinutes(30);
@@ -48,7 +52,7 @@ public static class LibravoxenAuthenticationExtensions
             options.HeaderName = "X-CSRF-TOKEN";
             options.Cookie.HttpOnly = true;
             options.Cookie.SameSite = SameSiteMode.Lax;
-            options.Cookie.SecurePolicy = environment.IsDevelopment()
+            options.Cookie.SecurePolicy = localHttpCookies
                 ? CookieSecurePolicy.SameAsRequest
                 : CookieSecurePolicy.Always;
         });

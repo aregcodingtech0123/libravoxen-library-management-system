@@ -5,11 +5,22 @@ using Libravoxen.Application;
 using Libravoxen.Application.Identity;
 using Libravoxen.Infrastructure;
 using Libravoxen.Infrastructure.Persistence;
+using Libravoxen.Infrastructure.Qa;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 var builder = WebApplication.CreateBuilder(args);
+
+if (builder.Environment.IsEnvironment(QaDatabasePaths.QaEnvironmentName))
+{
+    var qaDatabasePath = QaDatabasePaths.GetDefaultQaDatabasePath();
+    Directory.CreateDirectory(QaDatabasePaths.GetDefaultQaDatabaseDirectory());
+    builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+    {
+        ["ConnectionStrings:DefaultConnection"] = $"Data Source={qaDatabasePath}"
+    });
+}
 
 builder.Services.AddControllers()
     .ConfigureApiBehaviorOptions(options =>
@@ -39,6 +50,14 @@ builder.Services.AddHealthChecks()
 
 var app = builder.Build();
 
+if (app.Environment.IsEnvironment(QaDatabasePaths.QaEnvironmentName))
+{
+    var connectionString = app.Configuration.GetConnectionString("DefaultConnection")
+        ?? throw new InvalidOperationException(
+            "Connection string 'DefaultConnection' is not configured for the QA environment.");
+    QaDatabasePaths.EnsureQaConnectionIsolated(connectionString, app.Environment.ContentRootPath);
+}
+
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<LibravoxenDbContext>();
@@ -52,7 +71,7 @@ app.UseMiddleware<CorrelationIdMiddleware>();
 app.UseMiddleware<RequestLoggingMiddleware>();
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 
-if (app.Environment.IsDevelopment())
+if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment(QaDatabasePaths.QaEnvironmentName))
 {
     app.UseSwagger();
     app.UseSwaggerUI();
