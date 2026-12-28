@@ -201,11 +201,11 @@ Backend **M8** adds **ASP.NET Core Identity** with **cookie-based authentication
 
 ### Bootstrap administrator (local development)
 
-Configure a one-time bootstrap administrator with **User Secrets** (never commit real passwords):
+The API project is configured with **User Secrets** (`UserSecretsId` in `Libravoxen.Api.csproj`). User Secrets load **only** when `ASPNETCORE_ENVIRONMENT=Development` (not in QA or Production).
+
+Configure local development settings with **User Secrets** (never commit real passwords or private connection strings):
 
 ```powershell
-dotnet user-secrets init --project src/Libravoxen.Api
-
 dotnet user-secrets set "BootstrapAdmin:Email" "admin@libravoxen.local" --project src/Libravoxen.Api
 
 dotnet user-secrets set "BootstrapAdmin:Password" "REPLACE_WITH_A_STRONG_PASSWORD" --project src/Libravoxen.Api
@@ -213,9 +213,95 @@ dotnet user-secrets set "BootstrapAdmin:Password" "REPLACE_WITH_A_STRONG_PASSWOR
 dotnet user-secrets set "BootstrapAdmin:DisplayName" "Libravoxen Administrator" --project src/Libravoxen.Api
 ```
 
+If `dotnet user-secrets init` has not been run yet on a fresh clone, initialize once:
+
+```powershell
+dotnet user-secrets init --project src/Libravoxen.Api
+```
+
 On startup the application applies EF Core migrations, creates `Admin` / `Librarian` roles if missing, and creates the bootstrap `Admin` only when no active administrator exists. If the database has no active administrator and bootstrap settings are missing, startup fails with a clear error.
 
-Until the separate **frontend authentication** milestone ships, the React UI will receive `401` responses from protected library endpoints when used without signing in. Health checks and login/CSRF endpoints remain anonymous.
+### SQL Server migration (M8.2)
+
+The project is migrating from SQLite to **Microsoft SQL Server**. **M8.2.1** added provider selection and guards; **M8.2.2** adds the SQL Server schema, trigger, integration tests, and Development Identity transfer.
+
+| Environment | Database (M8.2.2) |
+|---|---|
+| Development | `LibravoxenDb` on local SQL Server (`.\SQLEXPRESS` recommended) when cut over via User Secrets |
+| Development rollback | Original SQLite file `src/Libravoxen.Api/libravoxen.db` (retained; not deleted) |
+| QA | **SQLite only** (`libravoxen.qa.db`) — unchanged in M8.2.2 |
+
+Committed `appsettings.json` still defaults `Database:Provider` to **Sqlite**. Local Development cutover uses **User Secrets** only:
+
+```powershell
+dotnet user-secrets set "Database:Provider" "SqlServer" --project src/Libravoxen.Api
+
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=.\SQLEXPRESS;Database=LibravoxenDb;Trusted_Connection=True;TrustServerCertificate=True" --project src/Libravoxen.Api
+```
+
+On many machines EF CLI and SqlClient connect more reliably with `Server=.\SQLEXPRESS` than `Server=.`. Do not commit connection strings or passwords.
+
+#### Create the Development SQL Server database
+
+On `.\SQLEXPRESS` (SQL Server 2025 Express is supported):
+
+```powershell
+sqlcmd -S ".\SQLEXPRESS" -E -Q "IF DB_ID('LibravoxenDb') IS NULL CREATE DATABASE [LibravoxenDb];"
+```
+
+Startup guards require Development SQL Server to use catalog **`LibravoxenDb`** only (not `LibravoxenQaDb`).
+
+#### EF Core migrations (dual chains)
+
+SQLite and SQL Server use **separate** migration folders and histories:
+
+- `src/Libravoxen.Infrastructure/Migrations/Sqlite/` — existing SQLite chain (unchanged for QA/dev rollback).
+- `src/Libravoxen.Infrastructure/Migrations/SqlServer/` — SQL Server baseline `InitialSqlServer` plus `EnforceMaxActiveLoansPerMemberSqlServer` (T-SQL trigger `trg_Loans_EnforceMaxActivePerMember`, error `MAX_ACTIVE_LOANS_PER_MEMBER`).
+
+Design-time SQL Server commands must set `LIBRAVOXEN_EF_CONNECTION` and target `LibravoxenDb`:
+
+```powershell
+$env:LIBRAVOXEN_EF_CONNECTION = "Server=.\SQLEXPRESS;Database=LibravoxenDb;Trusted_Connection=True;TrustServerCertificate=True"
+
+dotnet ef database update --project src/Libravoxen.Infrastructure --startup-project src/Libravoxen.Api --connection $env:LIBRAVOXEN_EF_CONNECTION
+```
+
+Do **not** apply SQLite-authored migrations to SQL Server.
+
+Loans use `UseSqlOutputClause(false)` on SQL Server so `UPDATE`/`return` works with the active-loan trigger.
+
+#### Development Identity transfer (SQLite → SQL Server)
+
+After `LibravoxenDb` schema is applied, copy Development Identity from the SQLite file (read-only) with:
+
+```powershell
+dotnet run --project tools/DevelopmentIdentityTransfer
+```
+
+The tool only writes to `LibravoxenDb`, preserves GUIDs and password hashes, and prints PASS/FAIL verification (no secrets). Take a backup first (example from M8.2.2):
+
+`src/Libravoxen.Api/sqlite-backups/libravoxen.db.<timestamp>.bak` (SQLite backup API).
+
+#### SQL Server integration tests
+
+Tests use `ASPNETCORE_ENVIRONMENT=IntegrationTests`, provider `SqlServer`, and disposable catalogs named `LibravoxenIntegrationTests_*` on `.\SQLEXPRESS`. They refuse `LibravoxenDb` and `LibravoxenQaDb`. SQLite integration tests remain unchanged.
+
+#### Post-cutover verification
+
+1. `dotnet run --project src/Libravoxen.Api` with User Secrets above.
+2. `GET http://localhost:5252/health/live` and `/health/ready` → 200.
+3. `GET /api/auth/me` without a cookie → 401.
+4. Sign in locally with your existing Development staff accounts (passwords stay in User Secrets / your password manager — never in git). Transferred accounts include Admin and Librarian roles on SQL Server.
+
+#### Rollback to SQLite (Development)
+
+1. Stop the API.
+2. `dotnet user-secrets set "Database:Provider" "Sqlite" --project src/Libravoxen.Api`
+3. Remove or override the SQL Server connection string secret; restore `Data Source=libravoxen.db` via User Secrets if needed.
+4. Start the API and confirm data in `src/Libravoxen.Api/libravoxen.db`.
+5. Do **not** drop `LibravoxenDb` unless you choose to later.
+
+Until the separate **frontend authentication** milestone ships, the React UI will receive `401` from protected endpoints when unsigned in. Health checks and login/CSRF endpoints remain anonymous.
 
 ## Getting Started
 

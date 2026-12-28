@@ -4,6 +4,7 @@ obj/
 *.db
 *.db-shm
 *.db-wal
+src/Libravoxen.Api/sqlite-backups/
 .vs/
 .idea/
 
