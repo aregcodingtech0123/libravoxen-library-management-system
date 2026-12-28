@@ -1,5 +1,6 @@
 using Libravoxen.Application.Identity;
 using Libravoxen.Api.Filters;
+using Libravoxen.Infrastructure.Database;
 using Libravoxen.Infrastructure.Qa;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
@@ -22,7 +23,8 @@ public static class LibravoxenAuthenticationExtensions
         });
 
         var localHttpCookies = environment.IsDevelopment()
-            || environment.IsEnvironment(QaDatabasePaths.QaEnvironmentName);
+            || environment.IsEnvironment(QaDatabasePaths.QaEnvironmentName)
+            || environment.IsEnvironment(LibravoxenIntegrationTestEnvironment.Name);
 
         services.ConfigureApplicationCookie(options =>
         {

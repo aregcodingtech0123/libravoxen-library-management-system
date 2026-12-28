@@ -12,6 +12,7 @@ using Libravoxen.Infrastructure.Repositories;
 using Libravoxen.Infrastructure.Users;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -27,8 +28,24 @@ public static class DependencyInjection
             ?? throw new InvalidOperationException(
                 "Connection string 'DefaultConnection' is not configured.");
 
+        var databaseOptions = configuration.GetSection(DatabaseOptions.SectionName).Get<DatabaseOptions>()
+            ?? new DatabaseOptions();
+
+        services.Configure<DatabaseOptions>(configuration.GetSection(DatabaseOptions.SectionName));
+
         services.AddDbContext<LibravoxenDbContext>(options =>
-            options.UseSqlite(connectionString));
+        {
+            if (databaseOptions.UsesSqlServer())
+            {
+                options.UseSqlServer(connectionString);
+                options.ReplaceService<IMigrationsAssembly, SqlServerMigrationsAssembly>();
+            }
+            else
+            {
+                options.UseSqlite(connectionString);
+                options.ReplaceService<IMigrationsAssembly, SqliteMigrationsAssembly>();
+            }
+        });
 
         services.Configure<BootstrapAdminOptions>(configuration.GetSection(BootstrapAdminOptions.SectionName));
 

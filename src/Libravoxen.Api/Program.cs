@@ -4,6 +4,8 @@ using Libravoxen.Api.Swagger;
 using Libravoxen.Application;
 using Libravoxen.Application.Identity;
 using Libravoxen.Infrastructure;
+using Libravoxen.Infrastructure.Database;
+using Libravoxen.Infrastructure.Options;
 using Libravoxen.Infrastructure.Persistence;
 using Libravoxen.Infrastructure.Qa;
 using Microsoft.AspNetCore.Mvc;
@@ -50,12 +52,40 @@ builder.Services.AddHealthChecks()
 
 var app = builder.Build();
 
+var databaseOptions = app.Configuration.GetSection(DatabaseOptions.SectionName).Get<DatabaseOptions>()
+    ?? new DatabaseOptions();
+var defaultConnectionString = app.Configuration.GetConnectionString("DefaultConnection")
+    ?? throw new InvalidOperationException(
+        "Connection string 'DefaultConnection' is not configured.");
+
+if (app.Environment.IsDevelopment())
+{
+    DatabaseConnectionGuard.EnsureDevelopmentConnectionIsolated(
+        defaultConnectionString,
+        databaseOptions,
+        app.Environment.ContentRootPath);
+}
+
+if (app.Environment.IsEnvironment(LibravoxenIntegrationTestEnvironment.Name))
+{
+    if (databaseOptions.UsesSqlServer())
+    {
+        DatabaseConnectionGuard.EnsureIntegrationTestSqlServerCatalog(defaultConnectionString);
+    }
+    else
+    {
+        DatabaseConnectionGuard.EnsureIntegrationTestSqliteDataSource(
+            defaultConnectionString,
+            app.Environment.ContentRootPath);
+    }
+}
+
 if (app.Environment.IsEnvironment(QaDatabasePaths.QaEnvironmentName))
 {
-    var connectionString = app.Configuration.GetConnectionString("DefaultConnection")
-        ?? throw new InvalidOperationException(
-            "Connection string 'DefaultConnection' is not configured for the QA environment.");
-    QaDatabasePaths.EnsureQaConnectionIsolated(connectionString, app.Environment.ContentRootPath);
+    DatabaseConnectionGuard.EnsureQaConnectionIsolated(
+        defaultConnectionString,
+        databaseOptions,
+        app.Environment.ContentRootPath);
 }
 
 using (var scope = app.Services.CreateScope())
@@ -71,7 +101,9 @@ app.UseMiddleware<CorrelationIdMiddleware>();
 app.UseMiddleware<RequestLoggingMiddleware>();
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 
-if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment(QaDatabasePaths.QaEnvironmentName))
+if (app.Environment.IsDevelopment()
+    || app.Environment.IsEnvironment(QaDatabasePaths.QaEnvironmentName)
+    || app.Environment.IsEnvironment(LibravoxenIntegrationTestEnvironment.Name))
 {
     app.UseSwagger();
     app.UseSwaggerUI();

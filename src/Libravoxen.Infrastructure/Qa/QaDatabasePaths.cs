@@ -1,3 +1,6 @@
+using Libravoxen.Infrastructure.Database;
+using Libravoxen.Infrastructure.Options;
+
 namespace Libravoxen.Infrastructure.Qa;
 
 public static class QaDatabasePaths
@@ -44,35 +47,18 @@ public static class QaDatabasePaths
         return Path.GetFullPath(dataSource);
     }
 
-    public static void EnsureQaConnectionIsolated(string connectionString, string apiContentRootPath)
-    {
-        var resolved = ResolveSqliteDataSourcePath(connectionString);
-        var developmentPath = GetDevelopmentDatabasePath(apiContentRootPath);
+    public static void EnsureQaConnectionIsolated(string connectionString, string apiContentRootPath) =>
+        DatabaseConnectionGuard.EnsureQaConnectionIsolated(
+            connectionString,
+            new DatabaseOptions { Provider = DatabaseOptions.SqliteProvider },
+            apiContentRootPath);
 
-        if (string.Equals(resolved, developmentPath, StringComparison.OrdinalIgnoreCase))
-        {
-            throw new InvalidOperationException(
-                "QA startup refused: the configured database is the normal development database. " +
-                $"Resolved path: {resolved}");
-        }
-
-        if (!string.Equals(
-                Path.GetFileName(resolved),
-                QaDatabaseFileName,
-                StringComparison.OrdinalIgnoreCase))
-        {
-            throw new InvalidOperationException(
-                "QA startup refused: the database file must be '" + QaDatabaseFileName + "'. " +
-                $"Resolved path: {resolved}");
-        }
-
-        var expectedDirectory = Path.GetFullPath(GetDefaultQaDatabaseDirectory());
-        var resolvedDirectory = Path.GetFullPath(Path.GetDirectoryName(resolved)!);
-        if (!string.Equals(resolvedDirectory, expectedDirectory, StringComparison.OrdinalIgnoreCase))
-        {
-            throw new InvalidOperationException(
-                "QA startup refused: the QA database must be located under the dedicated local QA data directory. " +
-                $"Expected directory: {expectedDirectory}. Resolved: {resolvedDirectory}.");
-        }
-    }
+    public static void EnsureQaConnectionIsolated(
+        string connectionString,
+        DatabaseOptions databaseOptions,
+        string apiContentRootPath) =>
+        DatabaseConnectionGuard.EnsureQaConnectionIsolated(
+            connectionString,
+            databaseOptions,
+            apiContentRootPath);
 }
