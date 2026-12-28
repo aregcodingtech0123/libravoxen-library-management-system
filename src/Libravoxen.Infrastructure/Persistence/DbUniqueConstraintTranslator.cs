@@ -1,4 +1,5 @@
 using Libravoxen.Application.Common.Exceptions;
+using Microsoft.Data.SqlClient;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
@@ -16,22 +17,32 @@ internal static class DbUniqueConstraintTranslator
     private const string LoansBookCopyActiveIndex = "IX_Loans_BookCopyId_Active";
     internal const string MaxActiveLoansPerMemberMarker = "MAX_ACTIVE_LOANS_PER_MEMBER";
 
+    private const int SqlServerUniqueViolation = 2627;
+    private const int SqlServerUniqueIndexViolation = 2601;
+    private const int SqlServerMaxActiveLoansTrigger = 51000;
+
     public static ConflictException? TryCreateConflictException(DbUpdateException exception)
     {
-        var sqlite = FindSqliteException(exception);
-        var sqliteMessage = sqlite?.Message ?? exception.Message;
+        var message = exception.InnerException?.Message ?? exception.Message;
 
-        if (IsMaxActiveLoansPerMemberTriggerViolation(sqlite, sqliteMessage))
+        if (IsMaxActiveLoansPerMemberTriggerViolation(exception, message))
         {
             return new ConflictException(
                 Libravoxen.Application.Loans.LoanService.MaxActiveLoansPerMemberMessage,
                 exception);
         }
 
+        if (TryMapSqlServerUniqueViolation(exception, message, out var sqlServerConflict))
+        {
+            return sqlServerConflict;
+        }
+
         if (!IsSqliteUniqueConstraintViolation(exception))
         {
             return null;
         }
+
+        var sqliteMessage = FindSqliteException(exception)?.Message ?? message;
 
         if (sqliteMessage.Contains(BooksIsbnIndex, StringComparison.OrdinalIgnoreCase)
             || sqliteMessage.Contains("Books.Isbn", StringComparison.OrdinalIgnoreCase))
@@ -65,28 +76,83 @@ internal static class DbUniqueConstraintTranslator
         return null;
     }
 
-    private static bool IsMaxActiveLoansPerMemberTriggerViolation(SqliteException? sqlite, string sqliteMessage)
+    private static bool TryMapSqlServerUniqueViolation(
+        DbUpdateException exception,
+        string message,
+        out ConflictException? conflict)
     {
-        if (sqlite is null)
+        conflict = null;
+        var sql = FindSqlException(exception);
+        if (sql is null)
         {
             return false;
         }
 
-        const int sqliteConstraint = 19;
+        if (sql.Number != SqlServerUniqueViolation && sql.Number != SqlServerUniqueIndexViolation)
+        {
+            return false;
+        }
 
-        return (int)sqlite.SqliteErrorCode == sqliteConstraint
-            && sqliteMessage.Contains(MaxActiveLoansPerMemberMarker, StringComparison.Ordinal);
+        conflict = MapUniqueConstraintMessage(message, exception);
+        return conflict is not null;
     }
 
-    private static bool IsActiveLoanBookCopyUniqueViolation(string sqliteMessage)
+    private static ConflictException? MapUniqueConstraintMessage(string message, DbUpdateException exception)
     {
-        if (!sqliteMessage.Contains("UNIQUE", StringComparison.OrdinalIgnoreCase))
+        if (message.Contains(BooksIsbnIndex, StringComparison.OrdinalIgnoreCase)
+            || message.Contains("Books.Isbn", StringComparison.OrdinalIgnoreCase))
+        {
+            return new ConflictException("A book with this ISBN already exists.", exception);
+        }
+
+        if (message.Contains(BookCopiesBarcodeIndex, StringComparison.OrdinalIgnoreCase)
+            || message.Contains("BookCopies.Barcode", StringComparison.OrdinalIgnoreCase))
+        {
+            return new ConflictException("A copy with this barcode already exists.", exception);
+        }
+
+        if (message.Contains(MembersMemberNumberIndex, StringComparison.OrdinalIgnoreCase)
+            || message.Contains("Members.MemberNumber", StringComparison.OrdinalIgnoreCase))
+        {
+            return new ConflictException("A member with this member number already exists.", exception);
+        }
+
+        if (message.Contains(MembersEmailIndex, StringComparison.OrdinalIgnoreCase)
+            || message.Contains("Members.Email", StringComparison.OrdinalIgnoreCase))
+        {
+            return new ConflictException("A member with this email already exists.", exception);
+        }
+
+        if (IsActiveLoanBookCopyUniqueViolation(message))
+        {
+            return new ConflictException("This copy is already on loan.", exception);
+        }
+
+        return null;
+    }
+
+    private static bool IsMaxActiveLoansPerMemberTriggerViolation(Exception exception, string message)
+    {
+        if (message.Contains(MaxActiveLoansPerMemberMarker, StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        var sql = FindSqlException(exception);
+        return sql?.Number == SqlServerMaxActiveLoansTrigger
+            && message.Contains(MaxActiveLoansPerMemberMarker, StringComparison.Ordinal);
+    }
+
+    private static bool IsActiveLoanBookCopyUniqueViolation(string providerMessage)
+    {
+        if (!providerMessage.Contains("UNIQUE", StringComparison.OrdinalIgnoreCase)
+            && !providerMessage.Contains("duplicate", StringComparison.OrdinalIgnoreCase))
         {
             return false;
         }
 
-        return sqliteMessage.Contains(LoansBookCopyActiveIndex, StringComparison.OrdinalIgnoreCase)
-            || sqliteMessage.Contains("Loans.BookCopyId", StringComparison.OrdinalIgnoreCase);
+        return providerMessage.Contains(LoansBookCopyActiveIndex, StringComparison.OrdinalIgnoreCase)
+            || providerMessage.Contains("Loans.BookCopyId", StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool IsSqliteUniqueConstraintViolation(DbUpdateException exception)
@@ -110,6 +176,19 @@ internal static class DbUniqueConstraintTranslator
             if (current is SqliteException sqlite)
             {
                 return sqlite;
+            }
+        }
+
+        return null;
+    }
+
+    private static SqlException? FindSqlException(Exception exception)
+    {
+        for (var current = exception; current is not null; current = current.InnerException)
+        {
+            if (current is SqlException sql)
+            {
+                return sql;
             }
         }
 

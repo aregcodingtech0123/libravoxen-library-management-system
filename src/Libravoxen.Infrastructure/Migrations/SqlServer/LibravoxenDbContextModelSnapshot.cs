@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 #nullable disable
 
-namespace Libravoxen.Infrastructure.Migrations
+namespace Libravoxen.Infrastructure.Migrations.Sqlite
 {
     [DbContext(typeof(LibravoxenDbContext))]
     partial class LibravoxenDbContextModelSnapshot : ModelSnapshot

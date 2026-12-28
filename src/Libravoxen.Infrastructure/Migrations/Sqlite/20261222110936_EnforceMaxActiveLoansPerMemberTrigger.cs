@@ -1,8 +1,8 @@
-﻿using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
-namespace Libravoxen.Infrastructure.Migrations
+namespace Libravoxen.Infrastructure.Migrations.Sqlite
 {
     /// <inheritdoc />
     public partial class EnforceMaxActiveLoansPerMemberTrigger : Migration

@@ -1,5 +1,6 @@
 using Libravoxen.Application.Common.Exceptions;
 using Libravoxen.Infrastructure.Persistence;
+using Microsoft.Data.SqlClient;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
@@ -95,6 +96,43 @@ public class DbUniqueConstraintTranslatorTests
     }
 
     [Fact]
+    public void TryCreateConflictException_WhenSqlServerActiveLoanUniqueViolation_ReturnsConflict()
+    {
+        var sql = SqlExceptionTestFactory.Create(
+            2601,
+            "Cannot insert duplicate key row in object 'dbo.Loans' with unique index 'IX_Loans_BookCopyId_Active'.");
+        var dbUpdate = CreateDbUpdateException(sql);
+
+        var conflict = DbUniqueConstraintTranslator.TryCreateConflictException(dbUpdate);
+
+        Assert.NotNull(conflict);
+        Assert.Contains("on loan", conflict.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void TryCreateConflictException_WhenSqlServerMaxActiveLoansTrigger_ReturnsConflict()
+    {
+        var sql = SqlExceptionTestFactory.Create(51000, "MAX_ACTIVE_LOANS_PER_MEMBER");
+        var dbUpdate = CreateDbUpdateException(sql);
+
+        var conflict = DbUniqueConstraintTranslator.TryCreateConflictException(dbUpdate);
+
+        Assert.NotNull(conflict);
+        Assert.Contains("maximum of 5 active loans", conflict.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void TryCreateConflictException_WhenSqlServerForeignKey_ReturnsNull()
+    {
+        var sql = SqlExceptionTestFactory.Create(547, "FOREIGN KEY constraint failed");
+        var dbUpdate = CreateDbUpdateException(sql);
+
+        var conflict = DbUniqueConstraintTranslator.TryCreateConflictException(dbUpdate);
+
+        Assert.Null(conflict);
+    }
+
+    [Fact]
     public void TryCreateConflictException_WhenUnknownUniqueConstraint_ReturnsNull()
     {
         var dbUpdate = CreateDbUpdateException(
@@ -105,6 +143,6 @@ public class DbUniqueConstraintTranslatorTests
         Assert.Null(conflict);
     }
 
-    private static DbUpdateException CreateDbUpdateException(SqliteException sqliteException) =>
-        new("Save failed.", sqliteException);
+    private static DbUpdateException CreateDbUpdateException(Exception databaseException) =>
+        new("Save failed.", databaseException);
 }
