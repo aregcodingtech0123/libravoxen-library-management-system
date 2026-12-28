@@ -1,6 +1,7 @@
+using Libravoxen.Infrastructure.Database;
+using Libravoxen.Infrastructure.Options;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.Extensions.Configuration;
 
 namespace Libravoxen.IntegrationTests.Infrastructure;
 
@@ -10,10 +11,14 @@ public class LibravoxenWebApplicationFactory : WebApplicationFactory<Program>
         Path.GetTempPath(),
         $"libravoxen-tests-{Guid.NewGuid():N}.db");
 
+    protected virtual string BuildSqliteConnectionString() => $"Data Source={SqlitePath}";
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-        builder.UseEnvironment("Development");
-        builder.UseSetting("ConnectionStrings:DefaultConnection", $"Data Source={SqlitePath}");
+        builder.UseEnvironment(LibravoxenIntegrationTestEnvironment.Name);
+        builder.UseSetting($"{DatabaseOptions.SectionName}:{nameof(DatabaseOptions.Provider)}", DatabaseOptions.SqliteProvider);
+        builder.UseSetting("Database:Provider", DatabaseOptions.SqliteProvider);
+        builder.UseSetting("ConnectionStrings:DefaultConnection", BuildSqliteConnectionString());
         ConfigureBootstrapAdmin(builder);
     }
 
