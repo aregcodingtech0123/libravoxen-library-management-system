@@ -268,6 +268,15 @@ dotnet ef database update --project src/Libravoxen.Infrastructure --startup-proj
 
 Do **not** apply SQLite-authored migrations to SQL Server.
 
+**M9.2 catalog foundation** adds `Authors`, `BookAuthors`, `Categories`, `BookCategories`, `Publishers`, `Languages` (`IsoCode`: `tr`, `en`, `und`), extends `Books`, and seeds languages with stable IDs. Migrations: `AddCatalogFoundation*` plus `RenameLanguageIso6391ToIsoCode*` (column rename only; data unchanged). Legacy scalar `Author` backfill included; scalar `Book.Author` API unchanged until M9.4. `BookScalarAuthorSynchronizer` updates only the primary author (`AuthorOrder = 1`) when `Book.Author` changes. SQLite uses `Foreign Keys=True` and a connection interceptor; EF may log non-transactional `PRAGMA foreign_keys` steps during SQLite migrations — verify with `PRAGMA foreign_key_check` after migrate on disposable databases.
+
+Design-time SQLite migrations:
+
+```powershell
+$env:LIBRAVOXEN_EF_PROVIDER = "Sqlite"
+dotnet ef migrations add <Name> --project src/Libravoxen.Infrastructure --startup-project src/Libravoxen.Api
+```
+
 Loans use `UseSqlOutputClause(false)` on SQL Server so `UPDATE`/`return` works with the active-loan trigger.
 
 #### Development Identity transfer (SQLite → SQL Server)
