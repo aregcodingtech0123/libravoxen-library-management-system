@@ -1,12 +1,14 @@
 # SQL Server environment readiness and transition
 
-**Status:** Controlled transition — SQL Server is the Development and integration-test provider. **SQLite** remains for QA, root `appsettings.json` fallback, and dual migration chains until a separately approved retirement milestone.
+**Status:** **TM4 FULLY COMPLETE** — SQL Server is the Development and integration-test provider. **SQLite** remains for QA, root `appsettings.json` fallback, and dual migration chains until a separately approved retirement milestone.
 
-**Completed milestones:** TM1 (this guide and scripts), **TM2** (integration tests on SQL Server), **TM3** (Development Identity preservation on `LibravoxenDb`).
+**Completed milestones:** TM1 (this guide and scripts), **TM2** (integration tests on SQL Server), **TM3** (Development Identity preservation on `LibravoxenDb`), **TM4** (Development SQL Server cutover and live HTTP Identity verification).
 
-**TM4.2 complete:** Development uses **SqlServer** with `LibravoxenDb`; committed `appsettings.Development.json` sets the provider; connection strings remain in User Secrets or environment variables.
+**TM4.2:** Development uses **SqlServer** with `LibravoxenDb`; committed `appsettings.Development.json` sets the provider; connection strings remain in User Secrets or environment variables.
 
-**Not approved:** Migrating QA to SQL Server (`LibravoxenQaDb`), removing SQLite packages/migrations, or dropping retained SQLite files.
+**TM4.3.1:** Owner-run live HTTP verification against Development `LibravoxenDb` **passed** (exit code 0). See §11.
+
+**Not approved:** Migrating QA to SQL Server (`LibravoxenQaDb`), removing SQLite packages/migrations, or dropping retained SQLite files. TM4 does **not** include M10, production deployment, or SQLite retirement.
 
 This document covers local SQL Server setup, database safety, Development/QA boundaries, integration tests, and CI recommendations.
 
@@ -19,7 +21,7 @@ This document covers local SQL Server setup, database safety, Development/QA bou
 | **TM1** | SQL Server environment documentation and safe setup scripts |
 | **TM2** | Migrate integration tests from SQLite to SQL Server — **complete** |
 | **TM3** | Data and Identity preservation on `LibravoxenDb` |
-| **TM4.2** | Development environment uses SQL Server (`LibravoxenDb`) via committed provider setting + local connection secrets |
+| **TM4** | Development SQL Server cutover + live HTTP Identity verification — **fully complete** |
 | **Future** | Optional QA SQL Server migration — **separate owner approval** (QA stays SQLite today) |
 | **TM5+** | Remove SQLite packages and migration chain — **not authorized** |
 | **TM7** | In-repository CI workflow implementation |
@@ -269,7 +271,56 @@ No in-repository CI workflow exists today.
 
 ---
 
-## 9. References (source)
+## 9. TM4 closure (verified)
+
+**TM4 is FULLY COMPLETE.** The following was verified during TM4.2–TM4.3.1. Interactive HTTP login was executed by the **owner** (not by Cursor).
+
+### 9.1 Development runtime
+
+| Item | Verified value |
+|------|----------------|
+| Environment | Development |
+| Provider | **SqlServer** (`appsettings.Development.json`) |
+| Catalog | **`LibravoxenDb`** on `.\SQLEXPRESS` |
+| Connection string | User Secrets or environment variables — **not committed** |
+| Startup migrations | No pending SQL Server migrations at TM4.3 cutover |
+
+### 9.2 Development Identity (preserved accounts)
+
+Identity transfer was **not** rerun in TM4. Passwords were **not** reset in TM4.3.1. After HTTP tests, identity preservation **passed** (two users; one active Admin; one active Librarian; no duplicates).
+
+| Account | Email | GUID | Role | HTTP |
+|---------|-------|------|------|------|
+| Admin | `m11-verify@libravoxen.local` | `51F15663-3FE3-4F65-AB85-A2028EF994A3` | Admin | Login **200**; `/api/auth/me` **200**; `/api/users` **200** |
+| Librarian | `m11-lib-b9555deb@libravoxen.local` | `A8D4EEC9-1BB4-402B-AA32-5F6A6EE848FF` | Librarian | Login **200**; `/api/auth/me` **200**; `/api/authors` **200**; `/api/users` **403** |
+
+Owner-run script: `scripts/verification/Run-Tm431-LiveDevelopmentHttpVerification.ps1` — **ALL CHECKS PASS**, exit code **0**.
+
+### 9.3 Tests (TM4.3)
+
+| Suite | Result |
+|-------|--------|
+| Solution build | Succeeded |
+| Unit tests | **113** passed, 0 failed |
+| Integration tests | **144** passed, 0 failed (disposable `LibravoxenIntegrationTests_*` only) |
+
+### 9.4 Backups (TM4.2, verified again in TM4.3)
+
+| Backup | Result |
+|--------|--------|
+| SQL Server `LibravoxenDb` COPY_ONLY | `RESTORE VERIFYONLY` **valid** |
+| SQLite `libravoxen.db` timestamped copy | `PRAGMA integrity_check` **ok** |
+| Original `src/Libravoxen.Api/libravoxen.db` | **Retained** |
+
+### 9.5 Out of scope for TM4
+
+- QA remains **SQLite**. QA was **not** runtime-tested in TM4. QA SQL Server migration is **not approved**.
+- SQLite packages, provider branches, and migration chains **remain**.
+- M10, production deployment, and SQLite retirement are **not** part of TM4.
+
+---
+
+## 10. References (source)
 
 | Topic | File |
 |-------|------|
@@ -280,3 +331,4 @@ No in-repository CI workflow exists today.
 | Startup migrate/bootstrap | `src/Libravoxen.Api/Program.cs` |
 | Test database helper | `tests/Libravoxen.IntegrationTests/Infrastructure/SqlServerTestDatabase.cs` |
 | SQL Server migrations | `src/Libravoxen.Infrastructure/Migrations/SqlServer/` |
+| Live Development HTTP verification | `scripts/verification/Run-Tm431-LiveDevelopmentHttpVerification.ps1` |

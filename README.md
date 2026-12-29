@@ -229,6 +229,8 @@ The project is migrating from SQLite to **Microsoft SQL Server**. **M8.2.1** add
 
 **TM2 (integration tests):** Complete — the integration test suite runs on **SQL Server** using disposable `LibravoxenIntegrationTests_*` catalogs on `.\SQLEXPRESS` (see *Run Tests* below).
 
+**TM4:** **Fully complete.** Development uses **SqlServer** / **`LibravoxenDb`**. Live Admin and Librarian HTTP authentication and authorization were verified (owner-run `scripts/verification/Run-Tm431-LiveDevelopmentHttpVerification.ps1`). QA remains **SQLite**. SQLite has **not** been retired. See [docs/operations/SQL-SERVER-ENVIRONMENT.md](docs/operations/SQL-SERVER-ENVIRONMENT.md) §9.
+
 | Environment | Database |
 |---|---|
 | Development | **`LibravoxenDb`** on local SQL Server (`.\SQLEXPRESS` recommended); `appsettings.Development.json` selects provider **SqlServer**; connection string via **User Secrets** or environment variables (not committed) |
@@ -283,17 +285,9 @@ dotnet ef migrations add <Name> --project src/Libravoxen.Infrastructure --startu
 
 Loans use `UseSqlOutputClause(false)` on SQL Server so `UPDATE`/`return` works with the active-loan trigger.
 
-#### Development Identity transfer (SQLite → SQL Server)
+#### Development Identity (preserved)
 
-After `LibravoxenDb` schema is applied, copy Development Identity from the SQLite file (read-only) with:
-
-```powershell
-dotnet run --project tools/DevelopmentIdentityTransfer
-```
-
-The tool only writes to `LibravoxenDb`, preserves GUIDs and password hashes, and prints PASS/FAIL verification (no secrets). Take a backup first (example from M8.2.2):
-
-`src/Libravoxen.Api/sqlite-backups/libravoxen.db.<timestamp>.bak` (SQLite backup API).
+TM3 transferred Development Admin and Librarian accounts onto `LibravoxenDb`. **Do not re-run** `tools/DevelopmentIdentityTransfer`. TM4.3.1 confirmed HTTP login and role authorization for those existing accounts (GUIDs unchanged). Passwords stay in your password manager — never in git.
 
 #### SQL Server integration tests
 
@@ -301,10 +295,13 @@ Tests use `ASPNETCORE_ENVIRONMENT=IntegrationTests`, provider `SqlServer`, and d
 
 #### Post-cutover verification
 
-1. `dotnet run --project src/Libravoxen.Api` with User Secrets above.
-2. `GET http://localhost:5252/health/live` and `/health/ready` → 200.
-3. `GET /api/auth/me` without a cookie → 401.
-4. Sign in locally with your existing Development staff accounts (passwords stay in User Secrets / your password manager — never in git). Transferred accounts include Admin and Librarian roles on SQL Server.
+TM4.3.1 owner-run script (interactive PowerShell; API must already be running):
+
+```powershell
+.\scripts\verification\Run-Tm431-LiveDevelopmentHttpVerification.ps1
+```
+
+Expected: `/health/live` and `/health/ready` **200**; Admin login and `/api/users` **200**; Librarian `/api/authors` **200** and `/api/users` **403**.
 
 #### Rollback to SQLite (Development)
 
