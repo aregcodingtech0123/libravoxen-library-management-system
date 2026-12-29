@@ -4,7 +4,7 @@
 
 **Completed milestones:** TM1 (this guide and scripts), **TM2** (integration tests on SQL Server), **TM3** (Development Identity preservation on `LibravoxenDb`).
 
-**In progress / TM4.2:** Development uses **SqlServer** with `LibravoxenDb`; committed `appsettings.Development.json` sets the provider; connection strings remain in User Secrets or environment variables.
+**TM4.2 complete:** Development uses **SqlServer** with `LibravoxenDb`; committed `appsettings.Development.json` sets the provider; connection strings remain in User Secrets or environment variables.
 
 **Not approved:** Migrating QA to SQL Server (`LibravoxenQaDb`), removing SQLite packages/migrations, or dropping retained SQLite files.
 
