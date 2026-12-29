@@ -25,8 +25,18 @@ public class LibravoxenDbContextFactory : IDesignTimeDbContextFactory<Libravoxen
         }
 
         var optionsBuilder = new DbContextOptionsBuilder<LibravoxenDbContext>();
-        optionsBuilder.UseSqlServer(connectionString.Trim());
-        optionsBuilder.ReplaceService<IMigrationsAssembly, SqlServerMigrationsAssembly>();
+        var provider = Environment.GetEnvironmentVariable("LIBRAVOXEN_EF_PROVIDER");
+        if (string.Equals(provider, "Sqlite", StringComparison.OrdinalIgnoreCase))
+        {
+            optionsBuilder.UseSqlite(connectionString.Trim());
+            optionsBuilder.ReplaceService<IMigrationsAssembly, SqliteMigrationsAssembly>();
+        }
+        else
+        {
+            optionsBuilder.UseSqlServer(connectionString.Trim());
+            optionsBuilder.ReplaceService<IMigrationsAssembly, SqlServerMigrationsAssembly>();
+        }
+
         return new LibravoxenDbContext(optionsBuilder.Options);
     }
 }

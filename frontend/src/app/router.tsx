@@ -7,8 +7,11 @@ import { SuspenseRoute } from '../components/routing/SuspenseRoute'
 import { ROLES } from '../types/auth'
 import {
   AccessDeniedPage,
+  AuthorsPage,
   BooksPage,
+  CategoriesPage,
   ChangePasswordPage,
+  PublishersPage,
   DashboardPage,
   LoansPage,
   LoginPage,
@@ -50,6 +53,30 @@ export const router = createBrowserRouter([
             element: (
               <SuspenseRoute>
                 <BooksPage />
+              </SuspenseRoute>
+            ),
+          },
+          {
+            path: 'authors',
+            element: (
+              <SuspenseRoute>
+                <AuthorsPage />
+              </SuspenseRoute>
+            ),
+          },
+          {
+            path: 'publishers',
+            element: (
+              <SuspenseRoute>
+                <PublishersPage />
+              </SuspenseRoute>
+            ),
+          },
+          {
+            path: 'categories',
+            element: (
+              <SuspenseRoute>
+                <CategoriesPage />
               </SuspenseRoute>
             ),
           },

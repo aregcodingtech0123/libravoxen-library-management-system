@@ -32,7 +32,7 @@ public class LoanMemberLimitTriggerTests : IClassFixture<LibravoxenWebApplicatio
             Email = "trigger@example.com",
             JoinedAtUtc = DateTime.UtcNow
         };
-        var book = new Book { Id = Guid.NewGuid(), Title = "T", Isbn = "978-trg", Author = "A" };
+        var book = TestBookEntities.NewBook("T", "978-trg");
         db.Members.Add(member);
         db.Books.Add(book);
 

@@ -5,7 +5,7 @@ namespace Libravoxen.Application.Books;
 
 public interface IBookService
 {
-    Task<PagedResult<BookDto>> ListAsync(int page, int pageSize, CancellationToken cancellationToken = default);
+    Task<PagedResult<BookDto>> ListAsync(BookSearchCriteria criteria, CancellationToken cancellationToken = default);
 
     Task<BookDto> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
 

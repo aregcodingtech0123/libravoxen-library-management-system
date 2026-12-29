@@ -1,16 +1,37 @@
 import { z } from 'zod'
 
-export const bookFormSchema = z.object({
-  title: z.string().min(1, 'Title is required.').max(500, 'Title must be at most 500 characters.'),
-  isbn: z.string().min(1, 'ISBN is required.').max(32, 'ISBN must be at most 32 characters.'),
-  author: z.string().min(1, 'Author is required.').max(300, 'Author must be at most 300 characters.'),
-  publicationYear: z
-    .union([
-      z.null(),
-      z.number().int().min(1000, 'Publication year must be between 1000 and 9999.').max(9999),
-    ])
-    .optional(),
-})
+export const bookFormSchema = z
+  .object({
+    title: z.string().min(1, 'Title is required.').max(500, 'Title must be at most 500 characters.'),
+    isbn: z.string().min(1, 'ISBN is required.').max(32, 'ISBN must be at most 32 characters.'),
+    publicationYear: z
+      .union([
+        z.null(),
+        z.number().int().min(1000, 'Publication year must be between 1000 and 9999.').max(9999),
+      ])
+      .optional(),
+    publisherId: z.string().uuid().nullable().optional(),
+    languageId: z.string().uuid('Select a language.'),
+    authorIds: z.array(z.string().uuid()),
+    categoryIds: z.array(z.string().uuid()),
+    bibliographicIncomplete: z.boolean(),
+  })
+  .superRefine((data, ctx) => {
+    if (!data.bibliographicIncomplete && data.authorIds.length === 0) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['authorIds'],
+        message: 'Select at least one author, or mark bibliographic data as incomplete.',
+      })
+    }
+    if (data.authorIds.length !== new Set(data.authorIds).size) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['authorIds'],
+        message: 'Each author can only be selected once.',
+      })
+    }
+  })
 
 export type BookFormValues = z.infer<typeof bookFormSchema>
 

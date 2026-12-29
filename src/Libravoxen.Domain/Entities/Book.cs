@@ -11,9 +11,26 @@ public class Book
 
     public required string Isbn { get; set; }
 
-    public required string Author { get; set; }
-
     public int? PublicationYear { get; set; }
 
+    public Guid? PublisherId { get; set; }
+
+    public Publisher? Publisher { get; set; }
+
+    public Guid LanguageId { get; set; }
+
+    public Language Language { get; set; } = null!;
+
+    /// <summary>Preserved legacy scalar author text from migration (M9.2).</summary>
+    public string? LegacyAuthor { get; set; }
+
+    public bool BibliographicIncomplete { get; set; }
+
+    public bool RequiresAuthorReview { get; set; }
+
     public ICollection<BookCopy> Copies { get; set; } = new List<BookCopy>();
+
+    public ICollection<BookAuthor> BookAuthors { get; set; } = new List<BookAuthor>();
+
+    public ICollection<BookCategory> BookCategories { get; set; } = new List<BookCategory>();
 }

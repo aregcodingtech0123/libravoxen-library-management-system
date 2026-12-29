@@ -73,22 +73,10 @@ public class SqlServerDatabaseIntegrationTests : IClassFixture<SqlServerWebAppli
         var db = scope.ServiceProvider.GetRequiredService<LibravoxenDbContext>();
 
         var isbn = $"978-sql-{Guid.NewGuid():N}"[..18];
-        await repository.AddAsync(new Book
-        {
-            Id = Guid.NewGuid(),
-            Title = "First",
-            Isbn = isbn,
-            Author = "Author"
-        }, CancellationToken.None);
+        await repository.AddAsync(TestBookEntities.NewBook("First", isbn), CancellationToken.None);
         await repository.SaveChangesAsync(CancellationToken.None);
 
-        db.Books.Add(new Book
-        {
-            Id = Guid.NewGuid(),
-            Title = "Second",
-            Isbn = isbn,
-            Author = "Author"
-        });
+        db.Books.Add(TestBookEntities.NewBook("Second", isbn));
 
         await Assert.ThrowsAsync<ConflictException>(() => repository.SaveChangesAsync(CancellationToken.None));
     }
@@ -164,7 +152,7 @@ public class SqlServerDatabaseIntegrationTests : IClassFixture<SqlServerWebAppli
         var db = scope.ServiceProvider.GetRequiredService<LibravoxenDbContext>();
         var repository = scope.ServiceProvider.GetRequiredService<ILoanRepository>();
 
-        var book = new Book { Id = Guid.NewGuid(), Title = "T", Isbn = $"978-{Guid.NewGuid():N}"[..14], Author = "A" };
+        var book = TestBookEntities.NewBook("T", $"978-{Guid.NewGuid():N}"[..14]);
         var copy = new BookCopy { Id = Guid.NewGuid(), BookId = book.Id, Barcode = $"BC-{Guid.NewGuid():N}"[..12] };
         var member = new Member
         {
@@ -217,7 +205,7 @@ public class SqlServerDatabaseIntegrationTests : IClassFixture<SqlServerWebAppli
             Email = $"trg-{Guid.NewGuid():N}@example.com",
             JoinedAtUtc = DateTime.UtcNow
         };
-        var book = new Book { Id = Guid.NewGuid(), Title = "T", Isbn = $"978-{Guid.NewGuid():N}"[..14], Author = "A" };
+        var book = TestBookEntities.NewBook("T", $"978-{Guid.NewGuid():N}"[..14]);
         db.Members.Add(member);
         db.Books.Add(book);
 
@@ -260,7 +248,7 @@ public class SqlServerDatabaseIntegrationTests : IClassFixture<SqlServerWebAppli
             Email = $"utc-{Guid.NewGuid():N}@example.com",
             JoinedAtUtc = DateTime.UtcNow
         };
-        var book = new Book { Id = Guid.NewGuid(), Title = "T", Isbn = $"978-{Guid.NewGuid():N}"[..14], Author = "A" };
+        var book = TestBookEntities.NewBook("T", $"978-{Guid.NewGuid():N}"[..14]);
         var copy = new BookCopy { Id = Guid.NewGuid(), BookId = book.Id, Barcode = $"UTC-{Guid.NewGuid():N}"[..12] };
         db.Members.Add(member);
         db.Books.Add(book);
@@ -356,7 +344,7 @@ public class SqlServerDatabaseIntegrationTests : IClassFixture<SqlServerWebAppli
             Email = $"rt-{Guid.NewGuid():N}@example.com",
             JoinedAtUtc = DateTime.UtcNow
         };
-        var book = new Book { Id = Guid.NewGuid(), Title = "T", Isbn = $"978-{Guid.NewGuid():N}"[..14], Author = "A" };
+        var book = TestBookEntities.NewBook("T", $"978-{Guid.NewGuid():N}"[..14]);
         var copy = new BookCopy { Id = Guid.NewGuid(), BookId = book.Id, Barcode = $"RT-{Guid.NewGuid():N}"[..12] };
         db.Members.Add(member);
         db.Books.Add(book);
@@ -398,15 +386,11 @@ public class SqlServerDatabaseIntegrationTests : IClassFixture<SqlServerWebAppli
         var member = await memberResponse.Content.ReadFromJsonAsync<MemberDto>();
         Assert.NotNull(member);
 
-        var bookResponse = await client.PostAsJsonWithCsrfAsync("/api/books", new CreateBookRequest
-        {
-            Title = "Return Test",
-            Isbn = $"978-{Guid.NewGuid():N}"[..17],
-            Author = "Author"
-        });
-        bookResponse.EnsureSuccessStatusCode();
-        var book = await bookResponse.Content.ReadFromJsonAsync<BookDto>();
-        Assert.NotNull(book);
+        var book = await BookApiTestHelper.CreateBookWithAuthorNameAsync(
+            client,
+            "Return Test",
+            $"978-{Guid.NewGuid():N}"[..17],
+            "Author");
 
         var copyResponse = await client.PostAsJsonWithCsrfAsync($"/api/books/{book.Id}/copies", new CreateBookCopyRequest
         {
@@ -540,15 +524,11 @@ public class SqlServerConcurrentCheckoutIntegrationTests : IClassFixture<SqlServ
 
     private static async Task<Guid> CreateCopyAsync(HttpClient client)
     {
-        var bookResponse = await client.PostAsJsonWithCsrfAsync("/api/books", new CreateBookRequest
-        {
-            Title = "Sql Server Concurrent",
-            Isbn = $"978-{Guid.NewGuid():N}"[..17],
-            Author = "Author"
-        });
-        bookResponse.EnsureSuccessStatusCode();
-        var book = await bookResponse.Content.ReadFromJsonAsync<BookDto>();
-        Assert.NotNull(book);
+        var book = await BookApiTestHelper.CreateBookWithAuthorNameAsync(
+            client,
+            "Sql Server Concurrent",
+            $"978-{Guid.NewGuid():N}"[..17],
+            "Author");
 
         var copyResponse = await client.PostAsJsonWithCsrfAsync($"/api/books/{book.Id}/copies", new CreateBookCopyRequest
         {

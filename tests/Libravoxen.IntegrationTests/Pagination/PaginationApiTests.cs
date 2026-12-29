@@ -137,15 +137,7 @@ public sealed class PaginationApiTests : IClassFixture<LibravoxenWebApplicationF
     private async Task<Guid> CreateBookAsync(string title)
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
-        var response = await _client.PostAsJsonWithCsrfAsync("/api/books", new CreateBookRequest
-        {
-            Title = title,
-            Isbn = $"978-pg-{suffix}",
-            Author = "Author"
-        });
-        response.EnsureSuccessStatusCode();
-        var book = await response.Content.ReadFromJsonAsync<BookDto>();
-        Assert.NotNull(book);
+        var book = await BookApiTestHelper.CreateBookWithAuthorNameAsync(_client, title, $"978-pg-{suffix}", "Author");
         return book.Id;
     }
 

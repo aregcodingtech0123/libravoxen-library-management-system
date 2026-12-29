@@ -77,14 +77,11 @@ public class LoansApiReadTests : IClassFixture<LibravoxenWebApplicationFactory>
         var member = await memberResponse.Content.ReadFromJsonAsync<MemberDto>();
         Assert.NotNull(member);
 
-        var bookResponse = await _client.PostAsJsonWithCsrfAsync("/api/books", new Libravoxen.Application.Books.Dtos.CreateBookRequest
-        {
-            Title = "Seed Book",
-            Isbn = $"978-{Guid.NewGuid():N}".Substring(0, 15),
-            Author = "Author"
-        });
-        var book = await bookResponse.Content.ReadFromJsonAsync<Libravoxen.Application.Books.Dtos.BookDto>();
-        Assert.NotNull(book);
+        var book = await BookApiTestHelper.CreateBookWithAuthorNameAsync(
+            _client,
+            "Seed Book",
+            $"978-{Guid.NewGuid():N}".Substring(0, 15),
+            "Author");
 
         var copyResponse = await _client.PostAsJsonWithCsrfAsync($"/api/books/{book.Id}/copies", new Libravoxen.Application.Books.Dtos.CreateBookCopyRequest
         {

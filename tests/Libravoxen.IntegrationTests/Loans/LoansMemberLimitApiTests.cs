@@ -129,14 +129,11 @@ public class LoansMemberLimitApiTests : IClassFixture<FixedTimeWebApplicationFac
     private async Task<Guid> CreateCopyAsync(string title)
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
-        var bookResponse = await _client.PostAsJsonWithCsrfAsync("/api/books", new CreateBookRequest
-        {
-            Title = $"{title} {suffix}",
-            Isbn = $"978-lm-{suffix}",
-            Author = "Author"
-        });
-        var book = await bookResponse.Content.ReadFromJsonAsync<BookDto>();
-        Assert.NotNull(book);
+        var book = await BookApiTestHelper.CreateBookWithAuthorNameAsync(
+            _client,
+            $"{title} {suffix}",
+            $"978-lm-{suffix}",
+            "Author");
 
         var copyResponse = await _client.PostAsJsonWithCsrfAsync($"/api/books/{book.Id}/copies", new CreateBookCopyRequest
         {
