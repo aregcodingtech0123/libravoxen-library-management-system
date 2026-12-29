@@ -24,6 +24,18 @@ export const DashboardPage = lazyNamed(
   'DashboardPage',
 )
 export const BooksPage = lazyNamed(() => import('../features/books/BooksPage'), 'BooksPage')
+export const AuthorsPage = lazyNamed(
+  () => import('../features/catalog/AuthorsPage'),
+  'AuthorsPage',
+)
+export const PublishersPage = lazyNamed(
+  () => import('../features/catalog/PublishersPage'),
+  'PublishersPage',
+)
+export const CategoriesPage = lazyNamed(
+  () => import('../features/catalog/CategoriesPage'),
+  'CategoriesPage',
+)
 export const MembersPage = lazyNamed(
   () => import('../features/members/MembersPage'),
   'MembersPage',

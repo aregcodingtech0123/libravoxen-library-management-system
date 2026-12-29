@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type {
+  BookListParams,
   CreateBookCopyRequest,
   CreateBookRequest,
-  PaginationParams,
   UpdateBookRequest,
 } from '../../types/api'
 import {
@@ -16,14 +16,15 @@ import {
 
 export const bookKeys = {
   all: ['books'] as const,
-  list: (params: PaginationParams) => [...bookKeys.all, 'list', params] as const,
+  list: (params: BookListParams) => [...bookKeys.all, 'list', params] as const,
   copies: (bookId: string) => [...bookKeys.all, 'copies', bookId] as const,
 }
 
-export function useBooksList(params: PaginationParams) {
+export function useBooksList(params: BookListParams, options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: bookKeys.list(params),
     queryFn: () => listBooks(params),
+    enabled: options?.enabled ?? true,
   })
 }
 

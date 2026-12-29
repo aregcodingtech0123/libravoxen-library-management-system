@@ -6,14 +6,58 @@ export interface PagedResult<T> {
   totalPages: number
 }
 
+export interface BookAuthorOnBookDto {
+  id: string
+  displayName: string
+  authorOrder: number
+  isPrimary: boolean
+}
+
+export interface BookCategoryOnBookDto {
+  id: string
+  name: string
+  parentCategoryId: string | null
+}
+
+export interface BookPublisherSummaryDto {
+  id: string
+  name: string
+}
+
+export interface BookLanguageSummaryDto {
+  id: string
+  isoCode: string
+  displayName: string
+}
+
 export interface BookDto {
   id: string
   title: string
   isbn: string
-  author: string
   publicationYear: number | null
+  publisherId: string | null
+  publisher: BookPublisherSummaryDto | null
+  languageId: string
+  language: BookLanguageSummaryDto
+  authors: BookAuthorOnBookDto[]
+  categories: BookCategoryOnBookDto[]
+  bibliographicIncomplete: boolean
+  requiresAuthorReview: boolean
   copyCount: number
 }
+
+export interface CreateBookRequest {
+  title: string
+  isbn: string
+  publicationYear?: number | null
+  publisherId?: string | null
+  languageId: string
+  authorIds: string[]
+  categoryIds: string[]
+  bibliographicIncomplete?: boolean
+}
+
+export type UpdateBookRequest = CreateBookRequest
 
 export interface BookCopyDto {
   id: string
@@ -21,17 +65,33 @@ export interface BookCopyDto {
   barcode: string
 }
 
-export interface CreateBookRequest {
-  title: string
-  isbn: string
-  author: string
-  publicationYear?: number | null
-}
-
-export type UpdateBookRequest = CreateBookRequest
-
 export interface CreateBookCopyRequest {
   barcode: string
+}
+
+export interface AuthorDto {
+  id: string
+  displayName: string
+}
+
+export interface PublisherDto {
+  id: string
+  name: string
+}
+
+export interface CategoryDto {
+  id: string
+  parentCategoryId: string | null
+  name: string
+  sortOrder: number
+  isActive: boolean
+}
+
+export interface LanguageDto {
+  id: string
+  isoCode: string
+  displayName: string
+  nativeName: string | null
 }
 
 export interface MemberDto {
@@ -83,4 +143,21 @@ export interface LoanListParams {
 export interface PaginationParams {
   page?: number
   pageSize?: number
+}
+
+export type BookAvailabilityFilter = 'available' | 'unavailable'
+
+export interface BookListParams extends PaginationParams {
+  search?: string
+  authorId?: string
+  publisherId?: string
+  publicationYear?: number
+  publicationYearFrom?: number
+  publicationYearTo?: number
+  languageId?: string
+  categoryId?: string
+  /** Default true on API; set false to search subtree only via exactCategory. */
+  includeDescendants?: boolean
+  exactCategory?: boolean
+  availability?: BookAvailabilityFilter
 }

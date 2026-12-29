@@ -32,6 +32,12 @@ vi.mock('../features/loans/loansApi', () => ({
     totalCount: 0,
   }),
 }))
+vi.mock('../features/catalog/catalogApi', () => ({
+  listAuthors: vi.fn().mockResolvedValue({ items: [], page: 1, pageSize: 20, totalCount: 0, totalPages: 0 }),
+  listAllCategories: vi.fn().mockResolvedValue([]),
+  listPublishers: vi.fn().mockResolvedValue({ items: [], page: 1, pageSize: 20, totalCount: 0, totalPages: 0 }),
+  listLanguages: vi.fn().mockResolvedValue([]),
+}))
 
 function renderAt(path: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })

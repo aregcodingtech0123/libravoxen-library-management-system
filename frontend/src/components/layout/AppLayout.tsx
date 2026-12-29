@@ -3,16 +3,25 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import { getPrimaryRole } from '../../features/auth/authUtils'
 import { useAuth } from '../../features/auth/useAuth'
 
-const baseNavItems = [
+const mainNavItems = [
   { to: '/', label: 'Dashboard', end: true },
-  { to: '/books', label: 'Books', end: false },
   { to: '/members', label: 'Members', end: false },
   { to: '/loans', label: 'Loans', end: false },
+] as const
+
+const catalogNavItems = [
+  { to: '/books', label: 'Books', end: false },
+  { to: '/authors', label: 'Authors', end: false },
+  { to: '/publishers', label: 'Publishers', end: false },
+  { to: '/categories', label: 'Categories', end: false },
 ] as const
 
 const pageTitles: Record<string, string> = {
   '/': 'Dashboard',
   '/books': 'Books',
+  '/authors': 'Authors',
+  '/publishers': 'Publishers',
+  '/categories': 'Categories',
   '/members': 'Members',
   '/loans': 'Loans',
   '/users': 'Staff accounts',
@@ -37,9 +46,7 @@ export function AppLayout() {
   const pageTitle = getPageTitle(pathname)
   const roleLabel = getPrimaryRole(user)
 
-  const navItems = isAdmin
-    ? [...baseNavItems, { to: '/users', label: 'Users', end: false as const }]
-    : [...baseNavItems]
+  const closeMobile = () => setMenuOpen(false)
 
   const handleLogout = async () => {
     await logout()
@@ -77,22 +84,41 @@ export function AppLayout() {
           <p className="mt-1 text-xs text-slate-500">Library administration</p>
         </div>
         <nav className="space-y-1 p-3" aria-label="Main">
-          {navItems.map((item) => (
+          {mainNavItems.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
               end={item.end}
               className={navLinkClass}
-              onClick={() => setMenuOpen(false)}
+              onClick={closeMobile}
             >
               {item.label}
             </NavLink>
           ))}
+          <p className="px-3 pt-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
+            Catalog
+          </p>
+          {catalogNavItems.map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.end}
+              className={navLinkClass}
+              onClick={closeMobile}
+            >
+              {item.label}
+            </NavLink>
+          ))}
+          {isAdmin ? (
+            <NavLink to="/users" className={navLinkClass} onClick={closeMobile}>
+              Users
+            </NavLink>
+          ) : null}
         </nav>
         <div className="mt-auto border-t border-slate-200 p-3 text-sm">
           <p className="font-medium text-slate-900">{user?.displayName}</p>
           <p className="text-xs text-slate-500">{roleLabel ?? 'Staff'}</p>
-          <Link to="/account" className="mt-2 block text-slate-700 hover:underline" onClick={() => setMenuOpen(false)}>
+          <Link to="/account" className="mt-2 block text-slate-700 hover:underline" onClick={closeMobile}>
             Change password
           </Link>
           <button

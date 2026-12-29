@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
 import { ErrorBlock, LoadingBlock, EmptyBlock } from '../../components/common/AsyncState'
@@ -8,8 +9,17 @@ import { BookForm } from '../../components/forms/BookForm'
 import { FormField, inputClassName } from '../../components/forms/FormField'
 import { toApiError, type ApiError } from '../../lib/api/errors'
 import { bookCopyFormSchema, type BookFormValues, type BookCopyFormValues } from '../../lib/validation/schemas'
+import { useDebouncedValue } from '../../lib/hooks/useDebouncedValue'
 import { DEFAULT_PAGE_SIZE } from '../../lib/utils/pagination'
-import type { BookDto } from '../../types/api'
+import type { BookDto, BookListParams } from '../../types/api'
+import { BookCatalogFilters } from './BookCatalogFilters'
+import {
+  bookListParamsFromSearchParams,
+  getPublicationYearRangeError,
+  hasActiveBookFilters,
+  searchParamsFromBookListParams,
+} from './bookListParams'
+import { formatAuthorsCell } from './formatAuthorsCell'
 import {
   useAddBookCopy,
   useBookCopies,
@@ -20,27 +30,66 @@ import {
 } from './useBooks'
 
 export function BooksPage() {
-  const [page, setPage] = useState(1)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const urlFilters = bookListParamsFromSearchParams(searchParams)
+  const urlSearch = urlFilters.search ?? ''
+  const [searchInput, setSearchInput] = useState(urlSearch)
+  const [trackedUrlSearch, setTrackedUrlSearch] = useState(urlSearch)
+  if (urlSearch !== trackedUrlSearch) {
+    setTrackedUrlSearch(urlSearch)
+    setSearchInput(urlSearch)
+  }
+  const debouncedSearch = useDebouncedValue(searchInput, 300)
+
   const [createOpen, setCreateOpen] = useState(false)
   const [editBook, setEditBook] = useState<BookDto | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<BookDto | null>(null)
   const [copiesBook, setCopiesBook] = useState<BookDto | null>(null)
   const [deleteError, setDeleteError] = useState<ApiError | null>(null)
 
-  const listQuery = useBooksList({ page, pageSize: DEFAULT_PAGE_SIZE })
+  const updateFilters = (next: BookListParams, replace = false) => {
+    const merged = { ...next, pageSize: DEFAULT_PAGE_SIZE }
+    setSearchParams(searchParamsFromBookListParams(merged), { replace })
+  }
+
+  useEffect(() => {
+    const next = debouncedSearch.trim()
+    if (searchInput.trim() !== next) return
+    if (urlSearch === next) return
+    updateFilters({ ...urlFilters, search: next || undefined, page: 1 })
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- commit debounced search to URL once stable
+  }, [debouncedSearch, searchInput, urlSearch])
+
+  const yearRangeError = getPublicationYearRangeError(urlFilters)
+
+  const listParams: BookListParams = {
+    ...urlFilters,
+    search: debouncedSearch.trim() || undefined,
+    page: urlFilters.page ?? 1,
+    pageSize: DEFAULT_PAGE_SIZE,
+  }
+
+  const listQuery = useBooksList(listParams, { enabled: yearRangeError === null })
+  const filtersActive = hasActiveBookFilters(urlFilters) || Boolean(debouncedSearch.trim())
   const createMutation = useCreateBook()
   const updateMutation = useUpdateBook()
   const deleteMutation = useDeleteBook()
 
+  const toBookRequest = (values: BookFormValues) => ({
+    title: values.title,
+    isbn: values.isbn,
+    publicationYear: values.publicationYear ?? null,
+    publisherId: values.publisherId ?? null,
+    languageId: values.languageId,
+    authorIds: values.authorIds,
+    categoryIds: values.categoryIds,
+    bibliographicIncomplete: values.bibliographicIncomplete,
+  })
+
   const handleCreate = async (values: BookFormValues) => {
     createMutation.reset()
     try {
-      await createMutation.mutateAsync({
-        title: values.title,
-        isbn: values.isbn,
-        author: values.author,
-        publicationYear: values.publicationYear ?? null,
-      })
+      await createMutation.mutateAsync(toBookRequest(values))
       setCreateOpen(false)
     } catch {
       /* mutation error surfaced in form */
@@ -53,12 +102,7 @@ export function BooksPage() {
     try {
       await updateMutation.mutateAsync({
         id: editBook.id,
-        request: {
-          title: values.title,
-          isbn: values.isbn,
-          author: values.author,
-          publicationYear: values.publicationYear ?? null,
-        },
+        request: toBookRequest(values),
       })
       setEditBook(null)
     } catch {
@@ -94,22 +138,43 @@ export function BooksPage() {
         </button>
       </div>
 
-      {listQuery.isLoading ? <LoadingBlock /> : null}
-      {listQuery.isError ? (
+      <BookCatalogFilters
+        filters={urlFilters}
+        searchValue={searchInput}
+        publicationYearRangeError={yearRangeError}
+        onSearchChange={setSearchInput}
+        onChange={updateFilters}
+        onReset={() => {
+          setSearchInput('')
+          setSearchParams({}, { replace: false })
+        }}
+      />
+
+      {!yearRangeError && listQuery.isLoading ? <LoadingBlock /> : null}
+      {!yearRangeError && listQuery.isError ? (
         <ErrorBlock error={listQuery.error} onRetry={() => void listQuery.refetch()} />
       ) : null}
 
-      {listQuery.data ? (
+      {!yearRangeError && listQuery.data ? (
         <>
           {listQuery.data.items.length === 0 ? (
-            <EmptyBlock message="No books yet. Create your first book." />
+            <EmptyBlock
+              message={
+                filtersActive
+                  ? 'No books match the current search or filters.'
+                  : 'No books yet. Create your first book.'
+              }
+            />
           ) : (
             <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
               <table className="min-w-full text-left text-sm">
                 <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
                   <tr>
                     <th className="px-4 py-3 font-medium">Title</th>
-                    <th className="px-4 py-3 font-medium">Author</th>
+                    <th className="px-4 py-3 font-medium">Authors</th>
+                    <th className="px-4 py-3 font-medium">Publisher</th>
+                    <th className="px-4 py-3 font-medium">Language</th>
+                    <th className="px-4 py-3 font-medium">Categories</th>
                     <th className="px-4 py-3 font-medium">ISBN</th>
                     <th className="px-4 py-3 font-medium">Year</th>
                     <th className="px-4 py-3 font-medium">Copies</th>
@@ -119,8 +184,22 @@ export function BooksPage() {
                 <tbody>
                   {listQuery.data.items.map((book) => (
                     <tr key={book.id} className="border-b border-slate-100 last:border-0">
-                      <td className="px-4 py-3">{book.title}</td>
-                      <td className="px-4 py-3">{book.author}</td>
+                      <td className="px-4 py-3">
+                        {book.title}
+                        {book.requiresAuthorReview ? (
+                          <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-900">
+                            Review authors
+                          </span>
+                        ) : null}
+                      </td>
+                      <td className="px-4 py-3">{formatAuthorsCell(book)}</td>
+                      <td className="px-4 py-3">{book.publisher?.name ?? '—'}</td>
+                      <td className="px-4 py-3">{book.language?.isoCode ?? '—'}</td>
+                      <td className="px-4 py-3 text-xs text-slate-600">
+                        {book.categories.length === 0
+                          ? '—'
+                          : book.categories.map((c) => c.name).join(', ')}
+                      </td>
                       <td className="px-4 py-3 font-mono text-xs">{book.isbn}</td>
                       <td className="px-4 py-3">{book.publicationYear ?? '—'}</td>
                       <td className="px-4 py-3">{book.copyCount}</td>
@@ -165,7 +244,7 @@ export function BooksPage() {
             page={listQuery.data.page}
             totalPages={listQuery.data.totalPages}
             totalCount={listQuery.data.totalCount}
-            onPageChange={setPage}
+            onPageChange={(p) => updateFilters({ ...urlFilters, page: p })}
           />
         </>
       ) : null}

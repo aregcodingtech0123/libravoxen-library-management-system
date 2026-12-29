@@ -2,17 +2,35 @@ import { apiClient } from '../../lib/api/client'
 import type {
   BookCopyDto,
   BookDto,
+  BookListParams,
   CreateBookCopyRequest,
   CreateBookRequest,
   PagedResult,
-  PaginationParams,
   UpdateBookRequest,
 } from '../../types/api'
 
-export async function listBooks(
-  params: PaginationParams = {},
-): Promise<PagedResult<BookDto>> {
-  const { data } = await apiClient.get<PagedResult<BookDto>>('/api/books', { params })
+function toBookQueryParams(params: BookListParams): Record<string, string | number | boolean> {
+  const query: Record<string, string | number | boolean> = {}
+  if (params.page != null) query.page = params.page
+  if (params.pageSize != null) query.pageSize = params.pageSize
+  if (params.search?.trim()) query.search = params.search.trim()
+  if (params.authorId) query.authorId = params.authorId
+  if (params.publisherId) query.publisherId = params.publisherId
+  if (params.languageId) query.languageId = params.languageId
+  if (params.categoryId) query.categoryId = params.categoryId
+  if (params.publicationYear != null) query.publicationYear = params.publicationYear
+  if (params.publicationYearFrom != null) query.publicationYearFrom = params.publicationYearFrom
+  if (params.publicationYearTo != null) query.publicationYearTo = params.publicationYearTo
+  if (params.includeDescendants === false) query.includeDescendants = false
+  if (params.exactCategory) query.exactCategory = true
+  if (params.availability) query.availability = params.availability
+  return query
+}
+
+export async function listBooks(params: BookListParams = {}): Promise<PagedResult<BookDto>> {
+  const { data } = await apiClient.get<PagedResult<BookDto>>('/api/books', {
+    params: toBookQueryParams(params),
+  })
   return data
 }
 
