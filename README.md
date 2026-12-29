@@ -14,7 +14,7 @@ The project provides RESTful endpoints for managing books, physical book copies,
 | Backend | ASP.NET Core Web API |
 | Frontend | React, TypeScript, Vite |
 | ORM | Entity Framework Core 10 |
-| Database | SQLite |
+| Database | SQL Server (Development), SQLite (QA and `appsettings.json` fallback) |
 | API Documentation | Swagger / OpenAPI |
 | Testing | xUnit, Moq, Vitest, React Testing Library |
 | Integration Testing | ASP.NET Core WebApplicationFactory |
@@ -225,13 +225,17 @@ On startup the application applies EF Core migrations, creates `Admin` / `Librar
 
 The project is migrating from SQLite to **Microsoft SQL Server**. **M8.2.1** added provider selection and guards; **M8.2.2** adds the SQL Server schema, trigger, integration tests, and Development Identity transfer.
 
-| Environment | Database (M8.2.2) |
-|---|---|
-| Development | `LibravoxenDb` on local SQL Server (`.\SQLEXPRESS` recommended) when cut over via User Secrets |
-| Development rollback | Original SQLite file `src/Libravoxen.Api/libravoxen.db` (retained; not deleted) |
-| QA | **SQLite only** (`libravoxen.qa.db`) — unchanged in M8.2.2 |
+**TM1 (SQL Server environment readiness):** See [docs/operations/SQL-SERVER-ENVIRONMENT.md](docs/operations/SQL-SERVER-ENVIRONMENT.md) for installation options (Express / Developer / optional Docker), User Secrets, safe database creation (`scripts/sqlserver/Create-LibravoxenDatabase.sql`), integration-test prerequisites, and CI recommendations.
 
-Committed `appsettings.json` still defaults `Database:Provider` to **Sqlite**. Local Development cutover uses **User Secrets** only:
+**TM2 (integration tests):** Complete — the integration test suite runs on **SQL Server** using disposable `LibravoxenIntegrationTests_*` catalogs on `.\SQLEXPRESS` (see *Run Tests* below).
+
+| Environment | Database |
+|---|---|
+| Development | **`LibravoxenDb`** on local SQL Server (`.\SQLEXPRESS` recommended); `appsettings.Development.json` selects provider **SqlServer**; connection string via **User Secrets** or environment variables (not committed) |
+| Development rollback | Original SQLite file `src/Libravoxen.Api/libravoxen.db` (retained for rollback/reference until SQLite retirement is separately approved) |
+| QA | **SQLite only** (`libravoxen.qa.db` under `%LOCALAPPDATA%`) — **not** migrated to SQL Server; separate owner approval required |
+
+Root `appsettings.json` still defaults `Database:Provider` to **Sqlite** (non-Development hosts and rollback). Development SQL Server connection configuration:
 
 ```powershell
 dotnet user-secrets set "Database:Provider" "SqlServer" --project src/Libravoxen.Api
@@ -293,7 +297,7 @@ The tool only writes to `LibravoxenDb`, preserves GUIDs and password hashes, and
 
 #### SQL Server integration tests
 
-Tests use `ASPNETCORE_ENVIRONMENT=IntegrationTests`, provider `SqlServer`, and disposable catalogs named `LibravoxenIntegrationTests_*` on `.\SQLEXPRESS`. They refuse `LibravoxenDb` and `LibravoxenQaDb`. SQLite integration tests remain unchanged.
+Tests use `ASPNETCORE_ENVIRONMENT=IntegrationTests`, provider `SqlServer`, and disposable catalogs named `LibravoxenIntegrationTests_*` on `.\SQLEXPRESS`. They refuse `LibravoxenDb` and `LibravoxenQaDb`.
 
 #### Post-cutover verification
 
@@ -305,10 +309,10 @@ Tests use `ASPNETCORE_ENVIRONMENT=IntegrationTests`, provider `SqlServer`, and d
 #### Rollback to SQLite (Development)
 
 1. Stop the API.
-2. `dotnet user-secrets set "Database:Provider" "Sqlite" --project src/Libravoxen.Api`
-3. Remove or override the SQL Server connection string secret; restore `Data Source=libravoxen.db` via User Secrets if needed.
-4. Start the API and confirm data in `src/Libravoxen.Api/libravoxen.db`.
-5. Do **not** drop `LibravoxenDb` unless you choose to later.
+2. Remove or override `Database:Provider` in `appsettings.Development.json` (or set `Sqlite` via User Secrets if you override committed Development settings).
+3. Set `ConnectionStrings:DefaultConnection` to `Data Source=libravoxen.db` via User Secrets or environment variables.
+4. Start the API and confirm data in `src/Libravoxen.Api/libravoxen.db` (file retained as rollback/reference).
+5. Do **not** drop `LibravoxenDb` unless you choose to later in a separately approved milestone.
 
 Until the separate **frontend authentication** milestone ships, the React UI will receive `401` from protected endpoints when unsigned in. Health checks and login/CSRF endpoints remain anonymous.
 
@@ -346,7 +350,7 @@ dotnet build Libravoxen.slnx
 dotnet test Libravoxen.slnx
 ```
 
-The solution contains separate unit and integration test projects. Integration tests use SQLite and ASP.NET Core WebApplicationFactory to verify API behavior and database interactions.
+The solution contains separate unit and integration test projects. Integration tests use **SQL Server** (isolated `LibravoxenIntegrationTests_*` databases via `WebApplicationFactory`) — see [docs/operations/SQL-SERVER-ENVIRONMENT.md](docs/operations/SQL-SERVER-ENVIRONMENT.md). **SQL Server Express** (`.\SQLEXPRESS`) must be running for integration tests. The API uses **SQL Server** in the **Development** environment (`LibravoxenDb`); QA remains **SQLite**; root `appsettings.json` still documents a **Sqlite** fallback.
 
 ### Run the API
 
@@ -362,7 +366,7 @@ http://localhost:5252/swagger
 
 Use the URL and port reported by the application when it starts.
 
-**Database migrations are applied automatically during application startup.** The SQLite connection is configured through the application's configuration.
+**Database migrations are applied automatically during application startup.** The effective database provider and connection string come from environment-specific configuration, User Secrets, and environment variables (never commit credentials).
 
 Configure bootstrap administrator User Secrets (see [Authentication and Authorization](#authentication-and-authorization)) before the first run on a new database.
 
@@ -410,7 +414,7 @@ The QA stack is intended for role-based authorization testing (for example, with
 | API port | `5252` | `5253` |
 | ASP.NET environment | `Development` | `QA` |
 | Frontend command | `npm run dev` | `npm run dev:qa` |
-| Database file | `libravoxen.db` (under `src/Libravoxen.Api/` by default) | `%LOCALAPPDATA%\Libravoxen\QA\libravoxen.qa.db` |
+| Database | `LibravoxenDb` on SQL Server (`.\SQLEXPRESS`) | SQLite: `%LOCALAPPDATA%\Libravoxen\QA\libravoxen.qa.db` |
 
 ### QA database isolation
 
