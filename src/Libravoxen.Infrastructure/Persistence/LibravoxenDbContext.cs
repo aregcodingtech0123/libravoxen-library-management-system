@@ -17,6 +17,18 @@ public partial class LibravoxenDbContext(DbContextOptions<LibravoxenDbContext> o
 
     public DbSet<Loan> Loans => Set<Loan>();
 
+    public DbSet<Language> Languages => Set<Language>();
+
+    public DbSet<Publisher> Publishers => Set<Publisher>();
+
+    public DbSet<Author> Authors => Set<Author>();
+
+    public DbSet<BookAuthor> BookAuthors => Set<BookAuthor>();
+
+    public DbSet<Category> Categories => Set<Category>();
+
+    public DbSet<BookCategory> BookCategories => Set<BookCategory>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(LibravoxenDbContext).Assembly);

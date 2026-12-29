@@ -1,4 +1,9 @@
 using Libravoxen.Application.Auth;
+using Libravoxen.Application.Catalog.Authors;
+using Libravoxen.Application.Catalog.Categories;
+using Libravoxen.Application.Catalog.Languages;
+using Libravoxen.Application.Catalog.Publishers;
+using Libravoxen.Application.Catalog.Relationships;
 using Libravoxen.Application.Identity;
 using Libravoxen.Application.Users;
 using Libravoxen.Application.Books;
@@ -9,6 +14,7 @@ using Libravoxen.Infrastructure.Identity;
 using Libravoxen.Infrastructure.Options;
 using Libravoxen.Infrastructure.Persistence;
 using Libravoxen.Infrastructure.Repositories;
+using Libravoxen.Infrastructure.Repositories.Catalog;
 using Libravoxen.Infrastructure.Users;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -42,7 +48,9 @@ public static class DependencyInjection
             }
             else
             {
+                connectionString = SqliteConnectionStringExtensions.EnsureForeignKeysEnabled(connectionString);
                 options.UseSqlite(connectionString);
+                options.AddInterceptors(new SqliteForeignKeysConnectionInterceptor());
                 options.ReplaceService<IMigrationsAssembly, SqliteMigrationsAssembly>();
             }
         });
@@ -70,6 +78,12 @@ public static class DependencyInjection
         services.AddScoped<IBookRepository, BookRepository>();
         services.AddScoped<IMemberRepository, MemberRepository>();
         services.AddScoped<ILoanRepository, LoanRepository>();
+        services.AddScoped<IAuthorRepository, AuthorRepository>();
+        services.AddScoped<IPublisherRepository, PublisherRepository>();
+        services.AddScoped<ICategoryRepository, CategoryRepository>();
+        services.AddScoped<IBookAuthorRepository, BookAuthorRepository>();
+        services.AddScoped<IBookCategoryRepository, BookCategoryRepository>();
+        services.AddScoped<ILanguageRepository, LanguageRepository>();
 
         services.AddScoped<IAuthenticationService, AuthenticationService>();
         services.AddScoped<ISystemAccountService, SystemAccountService>();

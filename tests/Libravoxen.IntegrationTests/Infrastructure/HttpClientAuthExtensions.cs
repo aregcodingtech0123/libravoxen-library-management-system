@@ -90,6 +90,28 @@ public static class HttpClientAuthExtensions
         return await client.SendAsync(request);
     }
 
+    public static async Task<HttpResponseMessage> PatchAsJsonWithCsrfAsync<T>(
+        this HttpClient client,
+        string requestUri,
+        T value)
+    {
+        var csrf = await client.FetchCsrfTokenAsync();
+        using var request = new HttpRequestMessage(HttpMethod.Patch, requestUri)
+        {
+            Content = JsonContent.Create(value)
+        };
+        request.Headers.TryAddWithoutValidation(CsrfHeaderName, csrf);
+        return await client.SendAsync(request);
+    }
+
+    public static async Task<HttpResponseMessage> PatchEmptyWithCsrfAsync(this HttpClient client, string requestUri)
+    {
+        var csrf = await client.FetchCsrfTokenAsync();
+        using var request = new HttpRequestMessage(HttpMethod.Patch, requestUri);
+        request.Headers.TryAddWithoutValidation(CsrfHeaderName, csrf);
+        return await client.SendAsync(request);
+    }
+
     public static async Task<HttpResponseMessage> PostEmptyWithCsrfAsync(this HttpClient client, string requestUri)
     {
         var csrf = await client.FetchCsrfTokenAsync();
