@@ -15,7 +15,7 @@ public class AuthenticationApiTests
     private static async Task<TResult> WithFactoryAsync<TResult>(
         Func<LibravoxenWebApplicationFactory, Task<TResult>> action)
     {
-        await using var factory = new LibravoxenWebApplicationFactory();
+        await using var factory = await LibravoxenWebApplicationFactory.CreateAsync();
         return await action(factory);
     }
 

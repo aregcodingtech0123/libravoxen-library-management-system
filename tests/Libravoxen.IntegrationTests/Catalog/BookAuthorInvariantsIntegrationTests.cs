@@ -8,17 +8,14 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Libravoxen.IntegrationTests.Catalog;
 
-public class BookAuthorInvariantsSqliteTests(LibravoxenWebApplicationFactory factory)
-    : BookAuthorInvariantsIntegrationTests(factory), IClassFixture<LibravoxenWebApplicationFactory>;
+public class BookAuthorInvariantsIntegrationTests(LibravoxenWebApplicationFactory factory)
+    : BookAuthorInvariantsTestsBase(factory), IClassFixture<LibravoxenWebApplicationFactory>;
 
-public class BookAuthorInvariantsSqlServerTests(SqlServerWebApplicationFactory factory)
-    : BookAuthorInvariantsIntegrationTests(factory), IClassFixture<SqlServerWebApplicationFactory>;
-
-public abstract class BookAuthorInvariantsIntegrationTests
+public abstract class BookAuthorInvariantsTestsBase
 {
     private readonly IServiceProvider _services;
 
-    protected BookAuthorInvariantsIntegrationTests(LibravoxenWebApplicationFactory factory)
+    protected BookAuthorInvariantsTestsBase(LibravoxenWebApplicationFactory factory)
     {
         _services = factory.Services;
     }

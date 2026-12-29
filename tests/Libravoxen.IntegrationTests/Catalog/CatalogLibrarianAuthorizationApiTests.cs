@@ -12,7 +12,7 @@ public class CatalogLibrarianAuthorizationApiTests : IClassFixture<LibravoxenWeb
     [Fact]
     public async Task Librarian_CanManageCatalogEndpoints_AdminOnlyUsers_RemainsForbidden()
     {
-        await using var factory = new LibravoxenWebApplicationFactory();
+        await using var factory = await LibravoxenWebApplicationFactory.CreateAsync();
         var admin = await factory.CreateAuthenticatedAdminClientAsync();
         var librarian = await factory.CreateAuthenticatedLibrarianClientAsync(admin);
 
@@ -84,7 +84,7 @@ public class CatalogLibrarianAuthorizationApiTests : IClassFixture<LibravoxenWeb
     [Fact]
     public async Task CatalogEndpoints_Anonymous_Returns401()
     {
-        await using var factory = new LibravoxenWebApplicationFactory();
+        await using var factory = await LibravoxenWebApplicationFactory.CreateAsync();
         var anon = factory.CreateAnonymousClient();
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await anon.GetAsync("/api/authors")).StatusCode);

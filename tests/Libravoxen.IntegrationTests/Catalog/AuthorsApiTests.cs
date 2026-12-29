@@ -46,7 +46,7 @@ public class AuthorsApiTests : IClassFixture<LibravoxenWebApplicationFactory>
     [Fact]
     public async Task Authors_Anonymous_Returns401()
     {
-        using var factory = new LibravoxenWebApplicationFactory();
+        await using var factory = await LibravoxenWebApplicationFactory.CreateAsync();
         var anon = factory.CreateAnonymousClient();
         var response = await anon.GetAsync("/api/authors");
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);

@@ -11,10 +11,10 @@ using Libravoxen.IntegrationTests.Infrastructure;
 
 namespace Libravoxen.IntegrationTests.Books;
 
-public class BookSearchSqliteTests(LibravoxenWebApplicationFactory factory)
+public class BookSearchTests(LibravoxenWebApplicationFactory factory)
     : BookSearchIntegrationTests(factory), IClassFixture<LibravoxenWebApplicationFactory>;
 
-public class BookSearchAuthSqliteTests(LibravoxenWebApplicationFactory factory)
+public class BookSearchAuthTests(LibravoxenWebApplicationFactory factory)
     : IClassFixture<LibravoxenWebApplicationFactory>
 {
     [Fact]
@@ -24,9 +24,6 @@ public class BookSearchAuthSqliteTests(LibravoxenWebApplicationFactory factory)
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 }
-
-public class BookSearchSqlServerTests(SqlServerWebApplicationFactory factory)
-    : BookSearchIntegrationTests(factory), IClassFixture<SqlServerWebApplicationFactory>;
 
 public abstract class BookSearchIntegrationTests
 {

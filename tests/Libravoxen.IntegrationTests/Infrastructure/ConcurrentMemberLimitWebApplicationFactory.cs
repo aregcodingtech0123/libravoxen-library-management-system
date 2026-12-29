@@ -12,13 +12,6 @@ public class ConcurrentMemberLimitWebApplicationFactory : LibravoxenWebApplicati
 {
     public MemberActiveLoanCountGate Gate { get; } = new();
 
-    protected override string SqlitePath { get; } = Path.Combine(
-        Path.GetTempPath(),
-        $"libravoxen-concurrent-member-limit-{Guid.NewGuid():N}.db");
-
-    protected override string BuildSqliteConnectionString() =>
-        $"Data Source={SqlitePath};Default Timeout=30";
-
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         base.ConfigureWebHost(builder);

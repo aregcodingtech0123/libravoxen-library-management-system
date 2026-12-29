@@ -11,7 +11,7 @@ public class SessionRevocationApiTests
     [Fact]
     public async Task DeactivatedLibrarian_ExistingSessionRevoked_ActiveAdminUnaffected()
     {
-        await using var factory = new LibravoxenWebApplicationFactory();
+        await using var factory = await LibravoxenWebApplicationFactory.CreateAsync();
 
         var adminClient = await factory.CreateAuthenticatedAdminClientAsync();
         var librarianClient = await factory.CreateAuthenticatedLibrarianClientAsync(adminClient);

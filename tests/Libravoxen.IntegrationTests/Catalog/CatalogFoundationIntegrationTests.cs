@@ -1,13 +1,16 @@
+using System.Data;
+using Libravoxen.Application.Common.Exceptions;
 using Libravoxen.Domain.Catalog;
 using Libravoxen.Domain.Entities;
 using Libravoxen.Infrastructure.Persistence;
 using Libravoxen.IntegrationTests.Infrastructure;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Libravoxen.IntegrationTests.Catalog;
 
-public class CatalogFoundationSqliteTests(LibravoxenWebApplicationFactory factory) : IClassFixture<LibravoxenWebApplicationFactory>
+public class CatalogFoundationIntegrationTests(LibravoxenWebApplicationFactory factory) : IClassFixture<LibravoxenWebApplicationFactory>
 {
     private readonly IServiceProvider _services = factory.Services;
 
@@ -17,27 +20,23 @@ public class CatalogFoundationSqliteTests(LibravoxenWebApplicationFactory factor
         using var scope = _services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<LibravoxenDbContext>();
         var applied = await db.Database.GetAppliedMigrationsAsync();
-        Assert.Contains(applied, id => id.Contains("AddCatalogFoundationSqlite", StringComparison.Ordinal));
+        Assert.Contains(applied, id => id.Contains("AddCatalogFoundationSqlServer", StringComparison.Ordinal));
 
-        await using var connection = db.Database.GetDbConnection();
-        if (connection.State != System.Data.ConnectionState.Open)
+        await using var connection = (SqlConnection)db.Database.GetDbConnection();
+        if (connection.State != ConnectionState.Open)
         {
             await connection.OpenAsync();
         }
 
-        await using var list = connection.CreateCommand();
-        list.CommandText = "PRAGMA foreign_key_list('Books');";
-        await using var reader = await list.ExecuteReaderAsync();
-        var hasPublisherFk = false;
-        while (await reader.ReadAsync())
-        {
-            if (reader.GetString(2) == "Publishers" && reader.GetString(3) == "PublisherId")
-            {
-                hasPublisherFk = true;
-            }
-        }
-
-        Assert.True(hasPublisherFk, "Books.PublisherId foreign key missing after catalog migration.");
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT COUNT(1)
+            FROM sys.foreign_keys fk
+            WHERE fk.parent_object_id = OBJECT_ID(N'dbo.Books')
+              AND fk.referenced_object_id = OBJECT_ID(N'dbo.Publishers');
+            """;
+        var fkCount = (int)(await command.ExecuteScalarAsync() ?? 0);
+        Assert.True(fkCount >= 1, "Books.PublisherId foreign key missing after catalog migration.");
     }
 
     [Fact]
@@ -48,6 +47,23 @@ public class CatalogFoundationSqliteTests(LibravoxenWebApplicationFactory factor
         var und = await db.Languages.SingleAsync(l => l.Id == CatalogLanguageIds.Undetermined);
         Assert.Equal("und", und.IsoCode);
         Assert.Equal(3, await db.Languages.CountAsync());
+    }
+
+    [Fact]
+    public async Task BookAuthors_UniqueAuthorOrder_PerBook()
+    {
+        using var scope = _services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<LibravoxenDbContext>();
+
+        var author2 = new Author { Id = Guid.NewGuid(), DisplayName = "A2", NormalizedName = $"N2-{Guid.NewGuid():N}" };
+        var isbn = $"978-mu-{Guid.NewGuid():N}"[..18];
+        var bookId = await TestBookEntities.SeedWithPrimaryAuthorAsync(db, "Multi", isbn, "A1");
+
+        db.Authors.Add(author2);
+        await db.SaveChangesAsync();
+
+        db.BookAuthors.Add(new BookAuthor { BookId = bookId, AuthorId = author2.Id, AuthorOrder = 1 });
+        await Assert.ThrowsAnyAsync<Exception>(() => db.SaveChangesWithConflictTranslationAsync());
     }
 
     [Fact]
@@ -166,9 +182,11 @@ public class CatalogFoundationSqliteTests(LibravoxenWebApplicationFactory factor
             .Include(p => p.Books)
             .SingleAsync(p => p.Id == publisherId);
 
+        Assert.Single(trackedPublisher.Books);
+
         db.Publishers.Remove(trackedPublisher);
 
-        await Assert.ThrowsAnyAsync<Exception>(() => db.SaveChangesAsync());
+        await Assert.ThrowsAnyAsync<Exception>(() => db.SaveChangesWithConflictTranslationAsync());
 
         Assert.True(await db.Publishers.AsNoTracking().AnyAsync(p => p.Id == publisherId));
         Assert.True(await db.Books.AsNoTracking()
@@ -176,33 +194,52 @@ public class CatalogFoundationSqliteTests(LibravoxenWebApplicationFactory factor
     }
 
     [Fact]
-    public async Task Sqlite_ForeignKeys_AndSeed_AfterMigrations()
+    public async Task Publisher_WithBooks_CannotBeDeleted_ViaRawSql()
     {
         using var scope = _services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<LibravoxenDbContext>();
 
-        await using var connection = db.Database.GetDbConnection();
-        if (connection.State != System.Data.ConnectionState.Open)
+        var publisherId = Guid.NewGuid();
+        db.Publishers.Add(new Publisher
         {
-            await connection.OpenAsync();
-        }
+            Id = publisherId,
+            Name = "Test Pub SQL",
+            NormalizedName = $"TEST PUB SQL {publisherId:N}"
+        });
+        var book = TestBookEntities.NewBook("T", $"978-sql-{Guid.NewGuid():N}"[..18]);
+        book.PublisherId = publisherId;
+        db.Books.Add(book);
+        await db.SaveChangesAsync();
 
-        await using (var pragma = connection.CreateCommand())
-        {
-            pragma.CommandText = "PRAGMA foreign_keys;";
-            Assert.Equal(1L, Convert.ToInt64(await pragma.ExecuteScalarAsync()));
-        }
+        await Assert.ThrowsAnyAsync<Exception>(async () =>
+            await db.Database.ExecuteSqlRawAsync("DELETE FROM Publishers WHERE Id = {0}", publisherId));
+    }
 
-        await using (var check = connection.CreateCommand())
-        {
-            check.CommandText = "PRAGMA foreign_key_check;";
-            await using var reader = await check.ExecuteReaderAsync();
-            Assert.False(await reader.ReadAsync(), "foreign_key_check reported violations.");
-        }
+    [Fact]
+    public async Task LegacyStyleAuthorString_Turkish_NormalizedInAuthorTable()
+    {
+        using var scope = _services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<LibravoxenDbContext>();
+
+        var isbn = $"978-tr-{Guid.NewGuid():N}"[..18];
+        var bookId = await TestBookEntities.SeedWithPrimaryAuthorAsync(db, "Türk", isbn, "İlber Ortaylı");
+
+        var normalized = await db.BookAuthors
+            .Where(ba => ba.BookId == bookId)
+            .Select(ba => ba.Author.NormalizedName)
+            .SingleAsync();
+
+        Assert.Equal(CatalogNameNormalizer.Normalize("İlber Ortaylı"), normalized);
+    }
+
+    [Fact]
+    public async Task LanguageSeed_MatchesExpectedIds_AfterMigrations()
+    {
+        using var scope = _services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<LibravoxenDbContext>();
 
         var und = await db.Languages.AsNoTracking().SingleAsync(l => l.IsoCode == "und");
         Assert.Equal(CatalogLanguageIds.Undetermined, und.Id);
         Assert.Equal(3, await db.Languages.CountAsync());
     }
-
 }

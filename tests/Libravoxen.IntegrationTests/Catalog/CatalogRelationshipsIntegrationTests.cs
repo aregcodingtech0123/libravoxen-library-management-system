@@ -11,17 +11,14 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Libravoxen.IntegrationTests.Catalog;
 
-public class CatalogRelationshipsSqliteTests(LibravoxenWebApplicationFactory factory)
-    : CatalogRelationshipsIntegrationTests(factory), IClassFixture<LibravoxenWebApplicationFactory>;
+public class CatalogRelationshipsIntegrationTests(LibravoxenWebApplicationFactory factory)
+    : CatalogRelationshipsTestsBase(factory), IClassFixture<LibravoxenWebApplicationFactory>;
 
-public class CatalogRelationshipsSqlServerTests(SqlServerWebApplicationFactory factory)
-    : CatalogRelationshipsIntegrationTests(factory), IClassFixture<SqlServerWebApplicationFactory>;
-
-public abstract class CatalogRelationshipsIntegrationTests
+public abstract class CatalogRelationshipsTestsBase
 {
     private readonly IServiceProvider _services;
 
-    protected CatalogRelationshipsIntegrationTests(LibravoxenWebApplicationFactory factory)
+    protected CatalogRelationshipsTestsBase(LibravoxenWebApplicationFactory factory)
     {
         _services = factory.Services;
     }

@@ -15,11 +15,8 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Libravoxen.IntegrationTests.Books;
 
-public class BookAtomicitySqliteTests(LibravoxenWebApplicationFactory factory)
+public class BookAtomicityIntegrationTests(LibravoxenWebApplicationFactory factory)
     : BookAtomicityAndLegacyIntegrationTests(factory), IClassFixture<LibravoxenWebApplicationFactory>;
-
-public class BookAtomicitySqlServerTests(SqlServerWebApplicationFactory factory)
-    : BookAtomicityAndLegacyIntegrationTests(factory), IClassFixture<SqlServerWebApplicationFactory>;
 
 public abstract class BookAtomicityAndLegacyIntegrationTests
 {
