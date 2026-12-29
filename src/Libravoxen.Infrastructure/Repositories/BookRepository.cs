@@ -8,12 +8,22 @@ namespace Libravoxen.Infrastructure.Repositories;
 
 public class BookRepository(LibravoxenDbContext dbContext) : IBookRepository
 {
-    public async Task<PagedList<Book>> ListAsync(int skip, int take, CancellationToken cancellationToken = default)
+    public async Task<PagedList<Book>> ListAsync(
+        BookSearchCriteria criteria,
+        int skip,
+        int take,
+        CancellationToken cancellationToken = default)
     {
-        var query = dbContext.Books.AsQueryable();
+        var query = dbContext.Books.AsQueryable().ApplySearchCriteria(dbContext, criteria);
         var totalCount = await query.CountAsync(cancellationToken);
         var items = await query
             .Include(b => b.Copies)
+            .Include(b => b.Language)
+            .Include(b => b.Publisher)
+            .Include(b => b.BookAuthors)
+            .ThenInclude(ba => ba.Author)
+            .Include(b => b.BookCategories)
+            .ThenInclude(bc => bc.Category)
             .OrderBy(b => b.Title)
             .ThenBy(b => b.Id)
             .Skip(skip)
@@ -26,6 +36,12 @@ public class BookRepository(LibravoxenDbContext dbContext) : IBookRepository
     public async Task<Book?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
         await dbContext.Books
             .Include(b => b.Copies)
+            .Include(b => b.Language)
+            .Include(b => b.Publisher)
+            .Include(b => b.BookAuthors)
+            .ThenInclude(ba => ba.Author)
+            .Include(b => b.BookCategories)
+            .ThenInclude(bc => bc.Category)
             .FirstOrDefaultAsync(b => b.Id == id, cancellationToken);
 
     public async Task<Book?> GetByIsbnAsync(string isbn, CancellationToken cancellationToken = default) =>
@@ -59,4 +75,26 @@ public class BookRepository(LibravoxenDbContext dbContext) : IBookRepository
 
     public Task SaveChangesAsync(CancellationToken cancellationToken = default) =>
         dbContext.SaveChangesWithConflictTranslationAsync(cancellationToken);
+
+    public async Task ExecuteInTransactionAsync(
+        Func<CancellationToken, Task> action,
+        CancellationToken cancellationToken = default)
+    {
+        var strategy = dbContext.Database.CreateExecutionStrategy();
+        await strategy.ExecuteAsync(async () =>
+        {
+            await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+            try
+            {
+                await action(cancellationToken);
+                await dbContext.SaveChangesWithConflictTranslationAsync(cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+            }
+            catch
+            {
+                await transaction.RollbackAsync(cancellationToken);
+                throw;
+            }
+        });
+    }
 }

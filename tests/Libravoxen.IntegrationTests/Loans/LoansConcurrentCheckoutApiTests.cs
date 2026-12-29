@@ -102,14 +102,11 @@ public class LoansConcurrentCheckoutApiTests : IClassFixture<ConcurrentCheckoutW
 
     private async Task<(Guid BookId, Guid CopyId, string Barcode)> CreateBookAndCopyAsync()
     {
-        var bookResponse = await _client.PostAsJsonWithCsrfAsync("/api/books", new CreateBookRequest
-        {
-            Title = "Concurrent Checkout Book",
-            Isbn = $"978-{Guid.NewGuid():N}"[..13],
-            Author = "Author"
-        });
-        var book = await bookResponse.Content.ReadFromJsonAsync<BookDto>();
-        Assert.NotNull(book);
+        var book = await BookApiTestHelper.CreateBookWithAuthorNameAsync(
+            _client,
+            "Concurrent Checkout Book",
+            $"978-{Guid.NewGuid():N}"[..13],
+            "Author");
 
         var barcode = $"CC-{Guid.NewGuid():N}"[..12];
         var copyResponse = await _client.PostAsJsonWithCsrfAsync($"/api/books/{book.Id}/copies", new CreateBookCopyRequest

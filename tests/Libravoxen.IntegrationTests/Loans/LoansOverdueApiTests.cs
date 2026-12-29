@@ -157,14 +157,11 @@ public class LoansOverdueApiTests : IClassFixture<FixedTimeWebApplicationFactory
 
     private async Task<Guid> CreateBookCopyAsync()
     {
-        var bookResponse = await _client.PostAsJsonWithCsrfAsync("/api/books", new CreateBookRequest
-        {
-            Title = "Overdue Seed Book",
-            Isbn = $"978-{Guid.NewGuid():N}"[..13],
-            Author = "Author"
-        });
-        var book = await bookResponse.Content.ReadFromJsonAsync<BookDto>();
-        Assert.NotNull(book);
+        var book = await BookApiTestHelper.CreateBookWithAuthorNameAsync(
+            _client,
+            "Overdue Seed Book",
+            $"978-{Guid.NewGuid():N}"[..13],
+            "Author");
 
         var copyResponse = await _client.PostAsJsonWithCsrfAsync($"/api/books/{book.Id}/copies", new CreateBookCopyRequest
         {

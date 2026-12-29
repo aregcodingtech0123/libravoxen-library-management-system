@@ -200,13 +200,12 @@ public class AuthenticationApiTests
         WithFactoryAsync(async factory =>
         {
             var client = await factory.CreateAuthenticatedAdminClientAsync();
-            var response = await client.PostAsJsonWithCsrfAsync("/api/books", new CreateBookRequest
-            {
-                Title = $"Csrf Book {Guid.NewGuid():N}",
-                Isbn = $"978-csrf-{Guid.NewGuid():N}"[..17],
-                Author = "Author"
-            });
-            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+            var book = await BookApiTestHelper.CreateBookWithAuthorNameAsync(
+                client,
+                $"Csrf Book {Guid.NewGuid():N}",
+                $"978-csrf-{Guid.NewGuid():N}"[..17],
+                "Author");
+            Assert.NotEqual(Guid.Empty, book.Id);
             return true;
         });
 

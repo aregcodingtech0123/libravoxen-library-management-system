@@ -134,14 +134,11 @@ public class LoansCheckoutApiTests : IClassFixture<FixedTimeWebApplicationFactor
         var member = await memberResponse.Content.ReadFromJsonAsync<MemberDto>();
         Assert.NotNull(member);
 
-        var bookResponse = await _client.PostAsJsonWithCsrfAsync("/api/books", new CreateBookRequest
-        {
-            Title = "Checkout Book",
-            Isbn = $"978-{Guid.NewGuid():N}"[..13],
-            Author = "Author"
-        });
-        var book = await bookResponse.Content.ReadFromJsonAsync<BookDto>();
-        Assert.NotNull(book);
+        var book = await BookApiTestHelper.CreateBookWithAuthorNameAsync(
+            _client,
+            "Checkout Book",
+            $"978-{Guid.NewGuid():N}"[..13],
+            "Author");
 
         var barcode = $"CO-{Guid.NewGuid():N}"[..12];
         var copyResponse = await _client.PostAsJsonWithCsrfAsync($"/api/books/{book.Id}/copies", new CreateBookCopyRequest

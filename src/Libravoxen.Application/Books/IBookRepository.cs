@@ -5,7 +5,11 @@ namespace Libravoxen.Application.Books;
 
 public interface IBookRepository
 {
-    Task<PagedList<Book>> ListAsync(int skip, int take, CancellationToken cancellationToken = default);
+    Task<PagedList<Book>> ListAsync(
+        BookSearchCriteria criteria,
+        int skip,
+        int take,
+        CancellationToken cancellationToken = default);
 
     Task<Book?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
 
@@ -28,4 +32,6 @@ public interface IBookRepository
     Task AddCopyAsync(BookCopy copy, CancellationToken cancellationToken = default);
 
     Task SaveChangesAsync(CancellationToken cancellationToken = default);
+
+    Task ExecuteInTransactionAsync(Func<CancellationToken, Task> action, CancellationToken cancellationToken = default);
 }

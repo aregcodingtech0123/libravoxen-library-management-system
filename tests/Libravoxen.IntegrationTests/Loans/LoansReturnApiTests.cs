@@ -90,14 +90,11 @@ public class LoansReturnApiTests : IClassFixture<FixedTimeWebApplicationFactory>
         var member = await memberResponse.Content.ReadFromJsonAsync<MemberDto>();
         Assert.NotNull(member);
 
-        var bookResponse = await _client.PostAsJsonWithCsrfAsync("/api/books", new CreateBookRequest
-        {
-            Title = "Return Book",
-            Isbn = $"978-{Guid.NewGuid():N}"[..13],
-            Author = "Author"
-        });
-        var book = await bookResponse.Content.ReadFromJsonAsync<BookDto>();
-        Assert.NotNull(book);
+        var book = await BookApiTestHelper.CreateBookWithAuthorNameAsync(
+            _client,
+            "Return Book",
+            $"978-{Guid.NewGuid():N}"[..13],
+            "Author");
 
         var barcode = $"RT-{Guid.NewGuid():N}"[..12];
         var copyResponse = await _client.PostAsJsonWithCsrfAsync($"/api/books/{book.Id}/copies", new CreateBookCopyRequest

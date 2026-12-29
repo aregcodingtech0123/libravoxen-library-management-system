@@ -13,7 +13,6 @@ public static class TestBookEntities
             Id = Guid.NewGuid(),
             Title = title,
             Isbn = isbn,
-            Author = title,
             LanguageId = CatalogLanguageIds.Undetermined
         };
 
@@ -43,7 +42,6 @@ public static class TestBookEntities
             Id = id,
             Title = title,
             Isbn = isbn,
-            Author = authorDisplayName,
             LanguageId = CatalogLanguageIds.Undetermined,
             LegacyAuthor = authorDisplayName
         });

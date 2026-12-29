@@ -52,11 +52,6 @@ namespace Libravoxen.Infrastructure.Migrations.SqlServer
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<string>("Author")
-                        .IsRequired()
-                        .HasMaxLength(300)
-                        .HasColumnType("nvarchar(300)");
-
                     b.Property<bool>("BibliographicIncomplete")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")

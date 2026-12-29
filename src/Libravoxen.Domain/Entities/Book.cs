@@ -2,7 +2,6 @@ namespace Libravoxen.Domain.Entities;
 
 /// <summary>
 /// Catalog record for a title (metadata shared by all physical copies).
-/// C2 intermediate: scalar <see cref="Author"/> retained until migration 3 removes it.
 /// </summary>
 public class Book
 {
@@ -11,9 +10,6 @@ public class Book
     public required string Title { get; set; }
 
     public required string Isbn { get; set; }
-
-    /// <summary>Legacy scalar author column (dropped in M9 migration 3).</summary>
-    public required string Author { get; set; }
 
     public int? PublicationYear { get; set; }
 

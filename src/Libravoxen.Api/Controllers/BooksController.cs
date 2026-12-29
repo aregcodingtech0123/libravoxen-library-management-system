@@ -15,18 +15,49 @@ namespace Libravoxen.Api.Controllers;
 public class BooksController(IBookService bookService) : ControllerBase
 {
     /// <summary>
-    /// Lists books with pagination. Each book includes <see cref="BookDto.CopyCount"/> (total copies, not limited by page size).
+    /// Lists and searches books with optional facets. Each book includes <see cref="BookDto.CopyCount"/>.
+    /// Filters combine with AND semantics. Category filter includes active descendants by default;
+    /// <paramref name="exactCategory"/> limits matching to direct assignments only (overrides descendant expansion).
     /// </summary>
-    /// <param name="page">1-based page number (default 1).</param>
-    /// <param name="pageSize">Items per page, 1–100 (default 20).</param>
-    /// <param name="cancellationToken">Request cancellation token.</param>
     [HttpGet]
     [ProducesResponseType(typeof(PagedResult<BookDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<PagedResult<BookDto>>> List(
         [FromQuery] int page = PaginationValidator.DefaultPage,
         [FromQuery] int pageSize = PaginationValidator.DefaultPageSize,
-        CancellationToken cancellationToken = default) =>
-        Ok(await bookService.ListAsync(page, pageSize, cancellationToken));
+        [FromQuery] string? search = null,
+        [FromQuery] Guid? authorId = null,
+        [FromQuery] Guid? publisherId = null,
+        [FromQuery] int? publicationYear = null,
+        [FromQuery] int? publicationYearFrom = null,
+        [FromQuery] int? publicationYearTo = null,
+        [FromQuery] Guid? languageId = null,
+        [FromQuery] Guid? categoryId = null,
+        [FromQuery] bool includeDescendants = true,
+        [FromQuery] bool exactCategory = false,
+        [FromQuery] string? availability = null,
+        CancellationToken cancellationToken = default)
+    {
+        var criteria = new BookSearchCriteria
+        {
+            Page = page,
+            PageSize = pageSize,
+            Search = BookSearchCriteriaValidator.NormalizeSearch(search),
+            AuthorId = authorId,
+            PublisherId = publisherId,
+            PublicationYear = publicationYear,
+            PublicationYearFrom = publicationYearFrom,
+            PublicationYearTo = publicationYearTo,
+            LanguageId = languageId,
+            CategoryId = categoryId,
+            IncludeDescendants = includeDescendants,
+            ExactCategory = exactCategory,
+            Availability = BookSearchCriteriaValidator.ParseAvailability(availability)
+        };
+
+        return Ok(await bookService.ListAsync(criteria, cancellationToken));
+    }
 
     [HttpGet("{id:guid}")]
     [ProducesResponseType(typeof(BookDto), StatusCodes.Status200OK)]

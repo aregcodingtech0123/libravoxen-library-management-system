@@ -20,27 +20,35 @@ public class BooksApiTests : IClassFixture<LibravoxenWebApplicationFactory>
     [Fact]
     public async Task BookCrud_AndCopies_WorkEndToEnd()
     {
+        var tolkien = await BookApiTestHelper.CreateAuthorAsync(_client, "J.R.R. Tolkien");
         var createResponse = await _client.PostAsJsonWithCsrfAsync("/api/books", new CreateBookRequest
         {
             Title = "The Hobbit",
             Isbn = "978-0-261-02172-1",
-            Author = "J.R.R. Tolkien",
-            PublicationYear = 1937
+            PublicationYear = 1937,
+            LanguageId = BookApiTestHelper.DefaultLanguageId,
+            AuthorIds = [tolkien.Id],
+            CategoryIds = []
         });
         Assert.Equal(HttpStatusCode.Created, createResponse.StatusCode);
         var created = await createResponse.Content.ReadFromJsonAsync<BookDto>();
         Assert.NotNull(created);
         Assert.Equal(0, created.CopyCount);
+        Assert.Single(created.Authors);
+        Assert.Equal(tolkien.Id, created.Authors[0].Id);
 
         var getResponse = await _client.GetAsync($"/api/books/{created.Id}");
         Assert.Equal(HttpStatusCode.OK, getResponse.StatusCode);
 
+        var revisedAuthor = await BookApiTestHelper.CreateAuthorAsync(_client, "Tolkien");
         var updateResponse = await _client.PutAsJsonWithCsrfAsync($"/api/books/{created.Id}", new UpdateBookRequest
         {
             Title = "The Hobbit",
             Isbn = "978-0-261-02172-1",
-            Author = "Tolkien",
-            PublicationYear = 1937
+            PublicationYear = 1937,
+            LanguageId = BookApiTestHelper.DefaultLanguageId,
+            AuthorIds = [revisedAuthor.Id],
+            CategoryIds = []
         });
         Assert.Equal(HttpStatusCode.OK, updateResponse.StatusCode);
 
@@ -80,24 +88,18 @@ public class BooksApiTests : IClassFixture<LibravoxenWebApplicationFactory>
 
         foreach (var title in new[] { $"CopyCount-A-{suffix}", $"CopyCount-B-{suffix}" })
         {
-            var filler = await _client.PostAsJsonWithCsrfAsync("/api/books", new CreateBookRequest
-            {
-                Title = title,
-                Isbn = $"978-fill-{title}",
-                Author = "Author"
-            });
-            Assert.Equal(HttpStatusCode.Created, filler.StatusCode);
+            await BookApiTestHelper.CreateBookWithAuthorNameAsync(
+                _client,
+                title,
+                $"978-fill-{title}",
+                "Author");
         }
 
-        var multiCopyBookResponse = await _client.PostAsJsonWithCsrfAsync("/api/books", new CreateBookRequest
-        {
-            Title = $"CopyCount-C-{suffix}",
-            Isbn = $"978-multi-{suffix}",
-            Author = "Author"
-        });
-        Assert.Equal(HttpStatusCode.Created, multiCopyBookResponse.StatusCode);
-        var multiCopyBook = await multiCopyBookResponse.Content.ReadFromJsonAsync<BookDto>();
-        Assert.NotNull(multiCopyBook);
+        var multiCopyBook = await BookApiTestHelper.CreateBookWithAuthorNameAsync(
+            _client,
+            $"CopyCount-C-{suffix}",
+            $"978-multi-{suffix}",
+            "Author");
         Assert.Equal(0, multiCopyBook.CopyCount);
 
         for (var i = 0; i < 3; i++)
@@ -123,15 +125,11 @@ public class BooksApiTests : IClassFixture<LibravoxenWebApplicationFactory>
     public async Task DeleteBook_WhenLoanHistoryExists_ReturnsConflictAndPreservesData()
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
-        var createBookResponse = await _client.PostAsJsonWithCsrfAsync("/api/books", new CreateBookRequest
-        {
-            Title = "Loan History Book",
-            Isbn = $"978-hist-{suffix}",
-            Author = "Author"
-        });
-        Assert.Equal(HttpStatusCode.Created, createBookResponse.StatusCode);
-        var book = await createBookResponse.Content.ReadFromJsonAsync<BookDto>();
-        Assert.NotNull(book);
+        var book = await BookApiTestHelper.CreateBookWithAuthorNameAsync(
+            _client,
+            "Loan History Book",
+            $"978-hist-{suffix}",
+            "Author");
 
         var copyResponse = await _client.PostAsJsonWithCsrfAsync($"/api/books/{book.Id}/copies", new CreateBookCopyRequest
         {
@@ -177,19 +175,16 @@ public class BooksApiTests : IClassFixture<LibravoxenWebApplicationFactory>
     [Fact]
     public async Task CreateBook_WithDuplicateIsbn_ReturnsConflict()
     {
-        var request = new CreateBookRequest
-        {
-            Title = "Book A",
-            Isbn = "978-dupe",
-            Author = "Author"
-        };
+        var isbn = "978-dupe";
+        await BookApiTestHelper.CreateBookWithAuthorNameAsync(_client, "Book A", isbn, "Author");
 
-        Assert.Equal(HttpStatusCode.Created, (await _client.PostAsJsonWithCsrfAsync("/api/books", request)).StatusCode);
         var second = await _client.PostAsJsonWithCsrfAsync("/api/books", new CreateBookRequest
         {
             Title = "Book B",
-            Isbn = request.Isbn,
-            Author = "Author"
+            Isbn = isbn,
+            LanguageId = BookApiTestHelper.DefaultLanguageId,
+            AuthorIds = [(await BookApiTestHelper.CreateAuthorAsync(_client, "Author B")).Id],
+            CategoryIds = []
         });
         Assert.Equal(HttpStatusCode.Conflict, second.StatusCode);
     }

@@ -12,7 +12,6 @@ public class BookConfiguration : IEntityTypeConfiguration<Book>
 
         builder.Property(b => b.Title).HasMaxLength(500).IsRequired();
         builder.Property(b => b.Isbn).HasMaxLength(32).IsRequired();
-        builder.Property(b => b.Author).HasMaxLength(300).IsRequired();
         builder.Property(b => b.LegacyAuthor).HasMaxLength(300);
         builder.Property(b => b.BibliographicIncomplete).HasDefaultValue(false);
         builder.Property(b => b.RequiresAuthorReview).HasDefaultValue(false);

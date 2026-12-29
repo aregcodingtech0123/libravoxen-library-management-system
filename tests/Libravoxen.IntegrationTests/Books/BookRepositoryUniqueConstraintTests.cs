@@ -23,23 +23,11 @@ public class BookRepositoryUniqueConstraintTests : IClassFixture<LibravoxenWebAp
         var repository = scope.ServiceProvider.GetRequiredService<IBookRepository>();
         var dbContext = scope.ServiceProvider.GetRequiredService<LibravoxenDbContext>();
 
-        var first = new Book
-        {
-            Id = Guid.NewGuid(),
-            Title = "First",
-            Isbn = "978-db-isbn",
-            Author = "Author"
-        };
+        var first = TestBookEntities.NewBook("First", "978-db-isbn");
         await repository.AddAsync(first, CancellationToken.None);
         await repository.SaveChangesAsync(CancellationToken.None);
 
-        dbContext.Books.Add(new Book
-        {
-            Id = Guid.NewGuid(),
-            Title = "Second",
-            Isbn = "978-db-isbn",
-            Author = "Author"
-        });
+        dbContext.Books.Add(TestBookEntities.NewBook("Second", "978-db-isbn"));
 
         var ex = await Assert.ThrowsAsync<ConflictException>(() =>
             repository.SaveChangesAsync(CancellationToken.None));
@@ -55,13 +43,7 @@ public class BookRepositoryUniqueConstraintTests : IClassFixture<LibravoxenWebAp
         var repository = scope.ServiceProvider.GetRequiredService<IBookRepository>();
         var dbContext = scope.ServiceProvider.GetRequiredService<LibravoxenDbContext>();
 
-        var book = new Book
-        {
-            Id = Guid.NewGuid(),
-            Title = "Title",
-            Isbn = "978-db-barcode",
-            Author = "Author"
-        };
+        var book = TestBookEntities.NewBook("Title", "978-db-barcode");
         await repository.AddAsync(book, CancellationToken.None);
         await repository.AddCopyAsync(new BookCopy
         {

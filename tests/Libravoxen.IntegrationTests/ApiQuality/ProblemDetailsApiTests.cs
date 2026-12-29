@@ -89,16 +89,12 @@ public class ProblemDetailsApiTests : IClassFixture<LibravoxenWebApplicationFact
 
     private async Task<Guid> CreateBookAsync()
     {
-        var response = await _client.PostAsJsonWithCsrfAsync("/api/books", new
-        {
-            title = $"M7 {Guid.NewGuid():N}",
-            isbn = $"978{Guid.NewGuid():N}"[..13],
-            author = "Author",
-            publicationYear = 2020
-        });
-        response.EnsureSuccessStatusCode();
-        var book = await response.Content.ReadFromJsonAsync<JsonElement>(JsonOptions);
-        return book.GetProperty("id").GetGuid();
+        var book = await BookApiTestHelper.CreateBookWithAuthorNameAsync(
+            _client,
+            $"M7 {Guid.NewGuid():N}",
+            $"978{Guid.NewGuid():N}"[..13],
+            "Author");
+        return book.Id;
     }
 
     private async Task<Guid> AddCopyAsync(Guid bookId)

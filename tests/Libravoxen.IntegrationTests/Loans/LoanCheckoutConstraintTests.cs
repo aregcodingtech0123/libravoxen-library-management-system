@@ -23,7 +23,7 @@ public class LoanCheckoutConstraintTests : IClassFixture<LibravoxenWebApplicatio
         var db = scope.ServiceProvider.GetRequiredService<LibravoxenDbContext>();
         var repository = scope.ServiceProvider.GetRequiredService<ILoanRepository>();
 
-        var book = new Book { Id = Guid.NewGuid(), Title = "T", Isbn = "978-x", Author = "A" };
+        var book = TestBookEntities.NewBook("T", "978-x");
         var copy = new BookCopy { Id = Guid.NewGuid(), BookId = book.Id, Barcode = "BC-C" };
         var member = new Member
         {

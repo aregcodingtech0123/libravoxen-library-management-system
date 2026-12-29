@@ -401,7 +401,7 @@ public class LoanServiceTests
                 Id = Guid.NewGuid(),
                 BookId = Guid.NewGuid(),
                 Barcode = "BC-42",
-                Book = new Book { Id = Guid.NewGuid(), Title = "Dune", Isbn = "1", Author = "Herbert" }
+                Book = new Book { Id = Guid.NewGuid(), Title = "Dune", Isbn = "1", LanguageId = Libravoxen.Domain.Catalog.CatalogLanguageIds.Undetermined }
             }
         };
 }
