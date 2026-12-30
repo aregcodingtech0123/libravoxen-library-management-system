@@ -16,6 +16,7 @@ import {
   LoansPage,
   LoginPage,
   MembersPage,
+  ReservationsPage,
   UsersPage,
 } from './lazyPages'
 
@@ -93,6 +94,14 @@ export const router = createBrowserRouter([
             element: (
               <SuspenseRoute>
                 <LoansPage />
+              </SuspenseRoute>
+            ),
+          },
+          {
+            path: 'reservations',
+            element: (
+              <SuspenseRoute>
+                <ReservationsPage />
               </SuspenseRoute>
             ),
           },

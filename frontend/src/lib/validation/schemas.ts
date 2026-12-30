@@ -72,3 +72,19 @@ export const checkoutFormSchema = z.object({
 })
 
 export type CheckoutFormValues = z.infer<typeof checkoutFormSchema>
+
+export const createReservationFormSchema = z.object({
+  memberId: z.string().uuid('Select a member.'),
+  bookId: z.string().uuid('Select a book.'),
+})
+
+export type CreateReservationFormValues = z.infer<typeof createReservationFormSchema>
+
+export const cancelReservationFormSchema = z.object({
+  cancellationReason: z
+    .string()
+    .trim()
+    .min(1, 'Cancellation reason is required.'),
+})
+
+export type CancelReservationFormValues = z.infer<typeof cancelReservationFormSchema>

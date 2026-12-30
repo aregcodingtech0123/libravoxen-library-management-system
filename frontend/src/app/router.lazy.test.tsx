@@ -32,6 +32,15 @@ vi.mock('../features/loans/loansApi', () => ({
     totalCount: 0,
   }),
 }))
+vi.mock('../features/reservations/reservationsApi', () => ({
+  listReservations: vi.fn().mockResolvedValue({
+    items: [],
+    page: 1,
+    pageSize: 20,
+    totalCount: 0,
+    totalPages: 0,
+  }),
+}))
 vi.mock('../features/catalog/catalogApi', () => ({
   listAuthors: vi.fn().mockResolvedValue({ items: [], page: 1, pageSize: 20, totalCount: 0, totalPages: 0 }),
   listAllCategories: vi.fn().mockResolvedValue([]),
@@ -73,6 +82,13 @@ describe('lazy route loading', () => {
     renderAt('/')
     await waitFor(() => {
       expect(screen.getByText(/library overview/i)).toBeInTheDocument()
+    })
+  })
+
+  it('renders lazy-loaded reservations page after authentication', async () => {
+    renderAt('/reservations')
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Create reservation' })).toBeInTheDocument()
     })
   })
 

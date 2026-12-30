@@ -140,6 +140,66 @@ export interface LoanListParams {
   overdueOnly?: boolean
 }
 
+export const ReservationStatus = {
+  Pending: 0,
+  ReadyForPickup: 1,
+  Completed: 2,
+  Cancelled: 3,
+  Expired: 4,
+} as const
+
+export type ReservationStatus =
+  (typeof ReservationStatus)[keyof typeof ReservationStatus]
+
+export interface ReservationDto {
+  id: string
+  memberId: string
+  memberNumber: string
+  memberFullName: string
+  bookId: string
+  bookTitle: string
+  bookCopyId: string | null
+  assignedBookCopyId: string | null
+  status: ReservationStatus
+  queueTicket: number
+  queuePosition: number | null
+  reservedAtUtc: string
+  readyAtUtc: string | null
+  pickupDeadlineUtc: string | null
+  completedAtUtc: string | null
+  cancelledAtUtc: string | null
+  expiredAtUtc: string | null
+  cancelledBy: string | null
+  cancelledByUserId: string | null
+  cancellationReason: string | null
+  createdByUserId: string
+  createdAtUtc: string
+  expiredByUserId: string | null
+}
+
+export interface ReservationListParams {
+  page?: number
+  pageSize?: number
+  memberId?: string
+  bookId?: string
+  status?: ReservationStatus
+}
+
+export interface CreateStaffReservationRequest {
+  memberId: string
+  bookId: string
+}
+
+export interface CancelReservationRequest {
+  cancellationReason: string
+}
+
+export interface ExpirySweepResultDto {
+  expiredCount: number
+  promotedCount: number
+  processedAtUtc: string
+}
+
 export interface PaginationParams {
   page?: number
   pageSize?: number

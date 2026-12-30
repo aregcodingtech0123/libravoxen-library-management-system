@@ -50,6 +50,7 @@ describe('AppLayout catalog navigation', () => {
     expect(screen.getByText('Catalog')).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Books' })).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Authors' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Reservations' })).toBeTruthy()
     expect(screen.queryByRole('link', { name: 'Users' })).toBeNull()
   })
 

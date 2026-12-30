@@ -32,6 +32,7 @@ describe('App', () => {
     expect(screen.getByRole('link', { name: 'Books' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Members' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Loans' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Reservations' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Users' })).toBeInTheDocument()
   })
 })

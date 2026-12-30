@@ -41,6 +41,10 @@ export const MembersPage = lazyNamed(
   'MembersPage',
 )
 export const LoansPage = lazyNamed(() => import('../features/loans/LoansPage'), 'LoansPage')
+export const ReservationsPage = lazyNamed(
+  () => import('../features/reservations/ReservationsPage'),
+  'ReservationsPage',
+)
 export const UsersPage = lazyNamed(() => import('../features/users/UsersPage'), 'UsersPage')
 export const AccessDeniedPage = lazyNamed(
   () => import('../components/auth/AccessDeniedPage'),

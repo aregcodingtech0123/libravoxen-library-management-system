@@ -7,6 +7,7 @@ const mainNavItems = [
   { to: '/', label: 'Dashboard', end: true },
   { to: '/members', label: 'Members', end: false },
   { to: '/loans', label: 'Loans', end: false },
+  { to: '/reservations', label: 'Reservations', end: false },
 ] as const
 
 const catalogNavItems = [
@@ -24,6 +25,7 @@ const pageTitles: Record<string, string> = {
   '/categories': 'Categories',
   '/members': 'Members',
   '/loans': 'Loans',
+  '/reservations': 'Reservations',
   '/users': 'Staff accounts',
   '/account': 'Account',
 }
