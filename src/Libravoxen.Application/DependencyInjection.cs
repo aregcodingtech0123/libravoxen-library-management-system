@@ -6,6 +6,7 @@ using Libravoxen.Application.Catalog.Publishers;
 using Libravoxen.Application.Catalog.Relationships;
 using Libravoxen.Application.Loans;
 using Libravoxen.Application.Members;
+using Libravoxen.Application.Reservations;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Libravoxen.Application;
@@ -18,6 +19,7 @@ public static class DependencyInjection
         services.AddScoped<IBookService, BookService>();
         services.AddScoped<IMemberService, MemberService>();
         services.AddScoped<ILoanService, LoanService>();
+        services.AddScoped<IReservationAllocationService, ReservationAllocationService>();
         services.AddScoped<IAuthorService, AuthorService>();
         services.AddScoped<IPublisherService, PublisherService>();
         services.AddScoped<ICategoryService, CategoryService>();
