@@ -6,7 +6,9 @@ using Libravoxen.Application.Catalog.Publishers;
 using Libravoxen.Application.Catalog.Relationships;
 using Libravoxen.Application.Common.Exceptions;
 using Libravoxen.Application.Common.Pagination;
+using Libravoxen.Application.Common.Transactions;
 using Libravoxen.Application.Loans;
+using Libravoxen.Application.Reservations;
 using Libravoxen.Domain.Entities;
 using Moq;
 
@@ -27,6 +29,8 @@ public class BookServicePaginationTests
         _sut = new BookService(
             _repository.Object,
             _loanRepository.Object,
+            new Mock<IReservationRepository>().Object,
+            new Mock<ILibravoxenTransactionCoordinator>().Object,
             new Mock<IAuthorRepository>().Object,
             new Mock<IPublisherRepository>().Object,
             new Mock<ICategoryRepository>().Object,

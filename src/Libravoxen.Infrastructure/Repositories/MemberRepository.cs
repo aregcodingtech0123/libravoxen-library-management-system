@@ -37,6 +37,18 @@ public class MemberRepository(LibravoxenDbContext dbContext) : IMemberRepository
 
     public void Update(Member member) => dbContext.Members.Update(member);
 
+    public async Task AcquireMemberLockAsync(Guid memberId, CancellationToken cancellationToken = default)
+    {
+        if (!dbContext.Database.IsSqlServer())
+        {
+            return;
+        }
+
+        await dbContext.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT 1 FROM Members WITH (UPDLOCK, HOLDLOCK) WHERE Id = {memberId}",
+            cancellationToken);
+    }
+
     public Task SaveChangesAsync(CancellationToken cancellationToken = default) =>
         dbContext.SaveChangesWithConflictTranslationAsync(cancellationToken);
 }

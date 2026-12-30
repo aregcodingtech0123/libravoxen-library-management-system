@@ -31,4 +31,10 @@ public static class ReservationMessages
 
     public const string StaffUserIdRequired =
         "Staff user identity is required.";
+
+    public const string BookHasReservationHistory =
+        "Cannot delete a book that has reservation history. Historical reservations must be preserved.";
+
+    public const string BookCopyHasReservationHistory =
+        "Cannot delete a book copy that is referenced by reservation history.";
 }

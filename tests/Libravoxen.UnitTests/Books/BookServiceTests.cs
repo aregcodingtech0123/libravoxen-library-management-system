@@ -6,7 +6,9 @@ using Libravoxen.Application.Catalog.Languages;
 using Libravoxen.Application.Catalog.Publishers;
 using Libravoxen.Application.Catalog.Relationships;
 using Libravoxen.Application.Common.Exceptions;
+using Libravoxen.Application.Common.Transactions;
 using Libravoxen.Application.Loans;
+using Libravoxen.Application.Reservations;
 using Libravoxen.Domain.Catalog;
 using Libravoxen.Domain.Entities;
 using Moq;
@@ -17,6 +19,8 @@ public class BookServiceTests
 {
     private readonly Mock<IBookRepository> _repository = new();
     private readonly Mock<ILoanRepository> _loanRepository = new();
+    private readonly Mock<IReservationRepository> _reservationRepository = new();
+    private readonly Mock<ILibravoxenTransactionCoordinator> _coordinator = new();
     private readonly Mock<IAuthorRepository> _authorRepository = new();
     private readonly Mock<IPublisherRepository> _publisherRepository = new();
     private readonly Mock<ICategoryRepository> _categoryRepository = new();
@@ -46,10 +50,30 @@ public class BookServiceTests
         _repository
             .Setup(r => r.ExecuteInTransactionAsync(It.IsAny<Func<CancellationToken, Task>>(), It.IsAny<CancellationToken>()))
             .Returns<Func<CancellationToken, Task>, CancellationToken>((action, cancellationToken) => action(cancellationToken));
+        _coordinator
+            .Setup(c => c.ExecuteInTransactionAsync(
+                It.IsAny<Func<CancellationToken, Task>>(),
+                true,
+                It.IsAny<CancellationToken>()))
+            .Returns((
+                Func<CancellationToken, Task> action,
+                bool _,
+                CancellationToken ct) => action(ct));
+        _reservationRepository
+            .Setup(r => r.HasReservationsForBookAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+        _reservationRepository
+            .Setup(r => r.HasReservationsForBookCopyAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+        _reservationRepository
+            .Setup(r => r.RemoveCounterIfExistsAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
 
         _sut = new BookService(
             _repository.Object,
             _loanRepository.Object,
+            _reservationRepository.Object,
+            _coordinator.Object,
             _authorRepository.Object,
             _publisherRepository.Object,
             _categoryRepository.Object,
@@ -198,8 +222,61 @@ public class BookServiceTests
         _loanRepository.Setup(r => r.HasLoansForBookAsync(bookId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
 
-        await Assert.ThrowsAsync<ConflictException>(() => _sut.DeleteAsync(bookId));
+        var ex = await Assert.ThrowsAsync<ConflictException>(() => _sut.DeleteAsync(bookId));
 
+        Assert.Contains("loan history", ex.Message);
         _repository.Verify(r => r.Remove(It.IsAny<Book>()), Times.Never);
+        _reservationRepository.Verify(
+            r => r.RemoveCounterIfExistsAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Fact]
+    public async Task DeleteAsync_WhenBookHasReservationHistory_ThrowsConflict()
+    {
+        var bookId = Guid.NewGuid();
+        _repository.Setup(r => r.GetByIdAsync(bookId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Book { Id = bookId, Title = "T", Isbn = "1", LanguageId = CatalogLanguageIds.Undetermined });
+        _reservationRepository.Setup(r => r.HasReservationsForBookAsync(bookId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+
+        var ex = await Assert.ThrowsAsync<ConflictException>(() => _sut.DeleteAsync(bookId));
+
+        Assert.Equal(ReservationMessages.BookHasReservationHistory, ex.Message);
+        _repository.Verify(r => r.Remove(It.IsAny<Book>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task DeleteAsync_WhenCopyHasReservationHistory_ThrowsConflict()
+    {
+        var bookId = Guid.NewGuid();
+        var copyId = Guid.NewGuid();
+        var book = new Book { Id = bookId, Title = "T", Isbn = "1", LanguageId = CatalogLanguageIds.Undetermined };
+        book.Copies.Add(new BookCopy { Id = copyId, BookId = bookId, Barcode = "C-1" });
+        _repository.Setup(r => r.GetByIdAsync(bookId, It.IsAny<CancellationToken>())).ReturnsAsync(book);
+        _reservationRepository.Setup(r => r.HasReservationsForBookCopyAsync(copyId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+
+        var ex = await Assert.ThrowsAsync<ConflictException>(() => _sut.DeleteAsync(bookId));
+
+        Assert.Equal(ReservationMessages.BookCopyHasReservationHistory, ex.Message);
+        _repository.Verify(r => r.Remove(It.IsAny<Book>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task DeleteAsync_WhenNoHistory_RemovesCounterThenBook()
+    {
+        var bookId = Guid.NewGuid();
+        var copyId = Guid.NewGuid();
+        var book = new Book { Id = bookId, Title = "T", Isbn = "1", LanguageId = CatalogLanguageIds.Undetermined };
+        book.Copies.Add(new BookCopy { Id = copyId, BookId = bookId, Barcode = "C-1" });
+        _repository.Setup(r => r.GetByIdAsync(bookId, It.IsAny<CancellationToken>())).ReturnsAsync(book);
+        _repository.Setup(r => r.SaveChangesAsync(It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+
+        await _sut.DeleteAsync(bookId);
+
+        _reservationRepository.Verify(r => r.RemoveCounterIfExistsAsync(bookId, It.IsAny<CancellationToken>()), Times.Once);
+        _repository.Verify(r => r.RemoveCopy(It.Is<BookCopy>(c => c.Id == copyId)), Times.Once);
+        _repository.Verify(r => r.Remove(book), Times.Once);
     }
 }

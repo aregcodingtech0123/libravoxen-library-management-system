@@ -1,12 +1,20 @@
 using System.ComponentModel.DataAnnotations;
 using Libravoxen.Application.Common.Exceptions;
 using Libravoxen.Application.Common.Pagination;
+using Libravoxen.Application.Common.Transactions;
 using Libravoxen.Application.Members.Dtos;
+using Libravoxen.Application.Reservations;
 using Libravoxen.Domain.Entities;
 
 namespace Libravoxen.Application.Members;
 
-public class MemberService(IMemberRepository memberRepository) : IMemberService
+public class MemberService(
+    IMemberRepository memberRepository,
+    IReservationRepository reservationRepository,
+    IReservationAllocationService allocationService,
+    ILibravoxenTransactionCoordinator transactionCoordinator,
+    IReservationCreateGate createGate,
+    TimeProvider timeProvider) : IMemberService
 {
     public async Task<PagedResult<MemberDto>> ListAsync(
         int page,
@@ -77,8 +85,17 @@ public class MemberService(IMemberRepository memberRepository) : IMemberService
         return MapToDto(member);
     }
 
-    public async Task DeactivateAsync(Guid id, CancellationToken cancellationToken = default)
+    public Task DeactivateAsync(Guid id, CancellationToken cancellationToken = default) =>
+        transactionCoordinator.ExecuteWithTransientRetryAsync(
+            ct => DeactivateInHostTransactionAsync(id, ct),
+            beforeAttempt: createGate.WaitBeforeMemberLockAsync,
+            useWriteLockIsolation: true,
+            cancellationToken: cancellationToken);
+
+    private async Task DeactivateInHostTransactionAsync(Guid id, CancellationToken cancellationToken)
     {
+        await memberRepository.AcquireMemberLockAsync(id, cancellationToken);
+
         var member = await memberRepository.GetByIdAsync(id, cancellationToken)
             ?? throw new NotFoundException($"Member '{id}' was not found.");
 
@@ -90,6 +107,22 @@ public class MemberService(IMemberRepository memberRepository) : IMemberService
         member.IsActive = false;
         memberRepository.Update(member);
         await memberRepository.SaveChangesAsync(cancellationToken);
+
+        var utcNow = timeProvider.GetUtcNow().UtcDateTime;
+        var released = await reservationRepository.CancelAllActiveInCurrentTransactionAsync(
+            id,
+            utcNow,
+            cancellationToken);
+
+        foreach (var bookGroup in released.GroupBy(item => item.BookId))
+        {
+            var preferred = bookGroup.Select(item => item.BookCopyId).Distinct().ToArray();
+            await allocationService.TryPromoteAvailableCopiesAsync(
+                bookGroup.Key,
+                utcNow,
+                preferredCopyIds: preferred,
+                cancellationToken: cancellationToken);
+        }
     }
 
     private async Task EnsureMemberNumberIsUniqueAsync(

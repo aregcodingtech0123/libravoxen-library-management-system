@@ -6,7 +6,9 @@ using Libravoxen.Application.Catalog.Publishers;
 using Libravoxen.Application.Catalog.Relationships;
 using Libravoxen.Application.Common.Exceptions;
 using Libravoxen.Application.Common.Pagination;
+using Libravoxen.Application.Common.Transactions;
 using Libravoxen.Application.Loans;
+using Libravoxen.Application.Reservations;
 using Libravoxen.Domain.Catalog;
 using Libravoxen.Domain.Entities;
 
@@ -15,6 +17,8 @@ namespace Libravoxen.Application.Books;
 public class BookService(
     IBookRepository bookRepository,
     ILoanRepository loanRepository,
+    IReservationRepository reservationRepository,
+    ILibravoxenTransactionCoordinator transactionCoordinator,
     IAuthorRepository authorRepository,
     IPublisherRepository publisherRepository,
     ICategoryRepository categoryRepository,
@@ -174,7 +178,13 @@ public class BookService(
         return MapToDto(persisted);
     }
 
-    public async Task DeleteAsync(Guid id, CancellationToken cancellationToken = default)
+    public Task DeleteAsync(Guid id, CancellationToken cancellationToken = default) =>
+        transactionCoordinator.ExecuteInTransactionAsync(
+            ct => DeleteInHostTransactionAsync(id, ct),
+            useWriteLockIsolation: true,
+            cancellationToken: cancellationToken);
+
+    private async Task DeleteInHostTransactionAsync(Guid id, CancellationToken cancellationToken)
     {
         var book = await bookRepository.GetByIdAsync(id, cancellationToken)
             ?? throw new NotFoundException($"Book '{id}' was not found.");
@@ -184,6 +194,21 @@ public class BookService(
             throw new ConflictException(
                 "Cannot delete a book that has loan history. Historical loans must be preserved.");
         }
+
+        if (await reservationRepository.HasReservationsForBookAsync(id, cancellationToken))
+        {
+            throw new ConflictException(ReservationMessages.BookHasReservationHistory);
+        }
+
+        foreach (var copy in book.Copies)
+        {
+            if (await reservationRepository.HasReservationsForBookCopyAsync(copy.Id, cancellationToken))
+            {
+                throw new ConflictException(ReservationMessages.BookCopyHasReservationHistory);
+            }
+        }
+
+        await reservationRepository.RemoveCounterIfExistsAsync(id, cancellationToken);
 
         foreach (var copy in book.Copies.ToList())
         {

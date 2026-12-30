@@ -1,6 +1,8 @@
 using Libravoxen.Application.Common.Exceptions;
 using Libravoxen.Application.Common.Pagination;
+using Libravoxen.Application.Common.Transactions;
 using Libravoxen.Application.Members;
+using Libravoxen.Application.Reservations;
 using Libravoxen.Domain.Entities;
 using Moq;
 
@@ -13,7 +15,13 @@ public class MemberServicePaginationTests
 
     public MemberServicePaginationTests()
     {
-        _sut = new MemberService(_repository.Object);
+        _sut = new MemberService(
+            _repository.Object,
+            new Mock<IReservationRepository>().Object,
+            new Mock<IReservationAllocationService>().Object,
+            new Mock<ILibravoxenTransactionCoordinator>().Object,
+            new Mock<IReservationCreateGate>().Object,
+            TimeProvider.System);
     }
 
     [Fact]
