@@ -16,4 +16,19 @@ public static class ReservationMessages
 
     public const string DuplicateFulfilledLoan =
         "This loan already fulfills a reservation.";
+
+    public const string ZeroCopyBook =
+        "Reservations cannot be created for a title with no physical copies.";
+
+    public const string InactiveMember =
+        "Cannot create a reservation for an inactive member.";
+
+    public const string CannotCancelTerminalReservation =
+        "Completed or expired reservations cannot be cancelled.";
+
+    public const string CancellationReasonRequired =
+        "CancellationReason is required.";
+
+    public const string StaffUserIdRequired =
+        "Staff user identity is required.";
 }

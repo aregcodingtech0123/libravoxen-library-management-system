@@ -82,6 +82,75 @@ public class ReservationPromotionConcurrentTests : IClassFixture<ConcurrentReser
         }
     }
 
+    [Fact]
+    public async Task ConcurrentTryPromoteAvailableCopies_SameCopy_LeavesSingleReadyAssignment()
+    {
+        Guid bookId;
+        Guid copyId;
+        Guid r1Id;
+        Guid r2Id;
+        var now = DateTime.UtcNow;
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<LibravoxenDbContext>();
+            var repository = scope.ServiceProvider.GetRequiredService<IReservationRepository>();
+            var seed1 = await ReservationTestSeed.SeedAsync(db, bookCount: 1);
+            var seed2 = await ReservationTestSeed.SeedAsync(db, bookCount: 0);
+            bookId = seed1.Books[0].Id;
+            copyId = seed1.Copies[0].Id;
+            r1Id = (await repository.CreatePendingReservationAsync(
+                seed1.Member.Id, bookId, seed1.CreatedByUserId)).Id;
+            r2Id = (await repository.CreatePendingReservationAsync(
+                seed2.Member.Id, bookId, seed2.CreatedByUserId)).Id;
+        }
+
+        _factory.PromotionGate.EnableForTest();
+        try
+        {
+            var outcomes = await Task.WhenAll(
+                PromoteViaAllocationOnIndependentScopeAsync(bookId, now),
+                PromoteViaAllocationOnIndependentScopeAsync(bookId, now));
+
+            Assert.Equal(2, _factory.PromotionGate.PromoteAttemptsObserved);
+            Assert.Contains(true, outcomes);
+        }
+        finally
+        {
+            _factory.PromotionGate.Disable();
+        }
+
+        using var verifyScope = _factory.Services.CreateScope();
+        var verifyDb = verifyScope.ServiceProvider.GetRequiredService<LibravoxenDbContext>();
+        var readyForCopy = await verifyDb.Reservations
+            .Where(r => r.BookCopyId == copyId && r.Status == ReservationStatus.ReadyForPickup)
+            .ToListAsync();
+        Assert.Single(readyForCopy);
+        Assert.True(readyForCopy[0].Id == r1Id || readyForCopy[0].Id == r2Id);
+        var pendingCount = await verifyDb.Reservations.CountAsync(
+            r => (r.Id == r1Id || r.Id == r2Id) && r.Status == ReservationStatus.Pending);
+        Assert.Equal(1, pendingCount);
+    }
+
+    private async Task<bool> PromoteViaAllocationOnIndependentScopeAsync(Guid bookId, DateTime utcNow)
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var coordinator = scope.ServiceProvider.GetRequiredService<ILibravoxenTransactionCoordinator>();
+        var allocation = scope.ServiceProvider.GetRequiredService<IReservationAllocationService>();
+
+        try
+        {
+            await coordinator.ExecuteInTransactionAsync(
+                ct => allocation.TryPromoteAvailableCopiesAsync(bookId, utcNow, cancellationToken: ct),
+                useWriteLockIsolation: true);
+            return true;
+        }
+        catch (Exception ex) when (ex is ConflictException or DbUpdateConcurrencyException)
+        {
+            return false;
+        }
+    }
+
   /// <returns>1 when promotion committed; -1 when <see cref="ConflictException"/>; other exceptions propagate.</returns>
     private async Task<int> PromoteOnIndependentScopeAsync(Guid reservationId, Guid bookCopyId, DateTime readyAtUtc)
     {
