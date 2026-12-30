@@ -3,7 +3,6 @@ using System;
 using Libravoxen.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 #nullable disable
@@ -156,6 +155,19 @@ namespace Libravoxen.Infrastructure.Migrations.Sqlite
                     b.HasIndex("BookId");
 
                     b.ToTable("BookCopies");
+                });
+
+            modelBuilder.Entity("Libravoxen.Domain.Entities.BookReservationCounters", b =>
+                {
+                    b.Property<Guid>("BookId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("NextTicket")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("BookId");
+
+                    b.ToTable("BookReservationCounters", (string)null);
                 });
 
             modelBuilder.Entity("Libravoxen.Domain.Entities.Category", b =>
@@ -343,6 +355,131 @@ namespace Libravoxen.Infrastructure.Migrations.Sqlite
                         .IsUnique();
 
                     b.ToTable("Publishers");
+                });
+
+            modelBuilder.Entity("Libravoxen.Domain.Entities.Reservation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("AssignedBookCopyId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("BookCopyId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("BookId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CancellationReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("CancelledAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CancelledBy")
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("CancelledByUserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("CompletedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("ExpiredAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("ExpiredByUserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("FulfilledLoanId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("MemberId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("PickupDeadlineUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("QueueTicket")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("ReadyAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("ReservedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("BLOB");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AssignedBookCopyId")
+                        .HasDatabaseName("IX_Reservations_AssignedBookCopyId");
+
+                    b.HasIndex("BookCopyId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Reservations_BookCopy_Ready")
+                        .HasFilter("[Status] = 'ReadyForPickup'");
+
+                    b.HasIndex("CancelledByUserId");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("ExpiredByUserId");
+
+                    b.HasIndex("FulfilledLoanId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Reservations_FulfilledLoanId")
+                        .HasFilter("[FulfilledLoanId] IS NOT NULL");
+
+                    b.HasIndex("PickupDeadlineUtc")
+                        .HasDatabaseName("IX_Reservations_PickupDeadline")
+                        .HasFilter("[Status] = 'ReadyForPickup'");
+
+                    b.HasIndex("BookId", "QueueTicket")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Reservations_Book_QueueTicket");
+
+                    b.HasIndex("MemberId", "BookId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Reservations_Member_Book_Active")
+                        .HasFilter("[Status] IN ('Pending', 'ReadyForPickup')");
+
+                    b.HasIndex("MemberId", "Status")
+                        .HasDatabaseName("IX_Reservations_Member_Status");
+
+                    b.HasIndex("BookId", "Status", "QueueTicket")
+                        .HasDatabaseName("IX_Reservations_Book_Status_Ticket");
+
+                    b.ToTable("Reservations", t =>
+                        {
+                            t.HasCheckConstraint("CK_Reservations_AssignedBookCopyId", "([AssignedBookCopyId] IS NULL) OR ([Status] IN ('ReadyForPickup','Completed','Cancelled','Expired'))");
+
+                            t.HasCheckConstraint("CK_Reservations_Status", "[Status] IN ('Pending','ReadyForPickup','Completed','Cancelled','Expired')");
+
+                            t.HasCheckConstraint("CK_Reservations_StatusColumns", "(\n  ([Status] = 'Pending' AND [BookCopyId] IS NULL AND [ReadyAtUtc] IS NULL AND [PickupDeadlineUtc] IS NULL\n    AND [CompletedAtUtc] IS NULL AND [CancelledAtUtc] IS NULL AND [ExpiredAtUtc] IS NULL AND [FulfilledLoanId] IS NULL)\n  OR\n  ([Status] = 'ReadyForPickup' AND [BookCopyId] IS NOT NULL AND [ReadyAtUtc] IS NOT NULL AND [PickupDeadlineUtc] IS NOT NULL\n    AND [CompletedAtUtc] IS NULL AND [CancelledAtUtc] IS NULL AND [ExpiredAtUtc] IS NULL AND [FulfilledLoanId] IS NULL)\n  OR\n  ([Status] = 'Completed' AND [BookCopyId] IS NOT NULL AND [FulfilledLoanId] IS NOT NULL AND [CompletedAtUtc] IS NOT NULL\n    AND [CancelledAtUtc] IS NULL AND [ExpiredAtUtc] IS NULL)\n  OR\n  ([Status] = 'Cancelled' AND [CancelledAtUtc] IS NOT NULL AND [CancelledBy] IS NOT NULL\n    AND [BookCopyId] IS NULL AND [ExpiredAtUtc] IS NULL AND [CompletedAtUtc] IS NULL AND [FulfilledLoanId] IS NULL)\n  OR\n  ([Status] = 'Expired' AND [ExpiredAtUtc] IS NOT NULL\n    AND [BookCopyId] IS NULL AND [CancelledAtUtc] IS NULL AND [CompletedAtUtc] IS NULL AND [FulfilledLoanId] IS NULL)\n)");
+                        });
+
+                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
             modelBuilder.Entity("Libravoxen.Infrastructure.Identity.ApplicationUser", b =>
@@ -613,6 +750,17 @@ namespace Libravoxen.Infrastructure.Migrations.Sqlite
                     b.Navigation("Book");
                 });
 
+            modelBuilder.Entity("Libravoxen.Domain.Entities.BookReservationCounters", b =>
+                {
+                    b.HasOne("Libravoxen.Domain.Entities.Book", "Book")
+                        .WithMany()
+                        .HasForeignKey("BookId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Book");
+                });
+
             modelBuilder.Entity("Libravoxen.Domain.Entities.Category", b =>
                 {
                     b.HasOne("Libravoxen.Domain.Entities.Category", "ParentCategory")
@@ -638,6 +786,62 @@ namespace Libravoxen.Infrastructure.Migrations.Sqlite
                         .IsRequired();
 
                     b.Navigation("BookCopy");
+
+                    b.Navigation("Member");
+                });
+
+            modelBuilder.Entity("Libravoxen.Domain.Entities.Reservation", b =>
+                {
+                    b.HasOne("Libravoxen.Domain.Entities.BookCopy", "AssignedBookCopy")
+                        .WithMany()
+                        .HasForeignKey("AssignedBookCopyId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Libravoxen.Domain.Entities.BookCopy", "BookCopy")
+                        .WithMany()
+                        .HasForeignKey("BookCopyId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Libravoxen.Domain.Entities.Book", "Book")
+                        .WithMany()
+                        .HasForeignKey("BookId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Libravoxen.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("CancelledByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Libravoxen.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Libravoxen.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ExpiredByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Libravoxen.Domain.Entities.Loan", "FulfilledLoan")
+                        .WithMany()
+                        .HasForeignKey("FulfilledLoanId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Libravoxen.Domain.Entities.Member", "Member")
+                        .WithMany()
+                        .HasForeignKey("MemberId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("AssignedBookCopy");
+
+                    b.Navigation("Book");
+
+                    b.Navigation("BookCopy");
+
+                    b.Navigation("FulfilledLoan");
 
                     b.Navigation("Member");
                 });

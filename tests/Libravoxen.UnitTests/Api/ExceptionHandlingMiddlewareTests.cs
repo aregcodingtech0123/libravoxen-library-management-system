@@ -15,6 +15,7 @@ public class ExceptionHandlingMiddlewareTests
     [InlineData(typeof(NotFoundException), StatusCodes.Status404NotFound, "missing")]
     [InlineData(typeof(ConflictException), StatusCodes.Status409Conflict, "conflict")]
     [InlineData(typeof(ValidationException), StatusCodes.Status400BadRequest, "invalid")]
+    [InlineData(typeof(TransientPersistenceException), StatusCodes.Status503ServiceUnavailable, "busy")]
     public async Task InvokeAsync_KnownApplicationException_ReturnsProblemDetails(
         Type exceptionType,
         int expectedStatus,

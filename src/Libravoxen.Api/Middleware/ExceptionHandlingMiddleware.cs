@@ -20,6 +20,12 @@ public class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<Exception
         {
             await WriteProblemAsync(context, ApiProblemDetails.Create(context, StatusCodes.Status409Conflict, ex.Message));
         }
+        catch (TransientPersistenceException ex)
+        {
+            await WriteProblemAsync(
+                context,
+                ApiProblemDetails.Create(context, StatusCodes.Status503ServiceUnavailable, ex.Message));
+        }
         catch (ValidationException ex)
         {
             await WriteValidationAsync(context, ApiProblemDetails.CreateValidation(context, ex.Message));

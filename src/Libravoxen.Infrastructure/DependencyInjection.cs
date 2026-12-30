@@ -9,6 +9,7 @@ using Libravoxen.Application.Users;
 using Libravoxen.Application.Books;
 using Libravoxen.Application.Loans;
 using Libravoxen.Application.Members;
+using Libravoxen.Application.Reservations;
 using Libravoxen.Infrastructure.Auth;
 using Libravoxen.Infrastructure.Identity;
 using Libravoxen.Infrastructure.Options;
@@ -78,6 +79,8 @@ public static class DependencyInjection
         services.AddScoped<IBookRepository, BookRepository>();
         services.AddScoped<IMemberRepository, MemberRepository>();
         services.AddScoped<ILoanRepository, LoanRepository>();
+        services.AddSingleton<IReservationCreateGate, NoOpReservationCreateGate>();
+        services.AddScoped<IReservationRepository, ReservationRepository>();
         services.AddScoped<IAuthorRepository, AuthorRepository>();
         services.AddScoped<IPublisherRepository, PublisherRepository>();
         services.AddScoped<ICategoryRepository, CategoryRepository>();

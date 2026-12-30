@@ -1,0 +1,19 @@
+namespace Libravoxen.Application.Reservations;
+
+public static class ReservationMessages
+{
+    public const string MaxActiveReservationsPerMember =
+        "This member has reached the maximum of 3 active reservations.";
+
+    public const string DuplicateActiveReservationForTitle =
+        "This member already has an active reservation for this title.";
+
+    public const string DuplicateQueueTicket =
+        "A reservation with this queue ticket already exists for the title.";
+
+    public const string DuplicateReadyHoldForCopy =
+        "This copy is already held for pickup.";
+
+    public const string DuplicateFulfilledLoan =
+        "This loan already fulfills a reservation.";
+}

@@ -15,7 +15,12 @@ internal static class DbUniqueConstraintTranslator
     private const string MembersMemberNumberIndex = "IX_Members_MemberNumber";
     private const string MembersEmailIndex = "IX_Members_Email";
     private const string LoansBookCopyActiveIndex = "IX_Loans_BookCopyId_Active";
+    private const string ReservationsMemberBookActiveIndex = "IX_Reservations_Member_Book_Active";
+    private const string ReservationsBookCopyReadyIndex = "IX_Reservations_BookCopy_Ready";
+    private const string ReservationsBookQueueTicketIndex = "IX_Reservations_Book_QueueTicket";
+    private const string ReservationsFulfilledLoanIndex = "IX_Reservations_FulfilledLoanId";
     internal const string MaxActiveLoansPerMemberMarker = "MAX_ACTIVE_LOANS_PER_MEMBER";
+    internal const string MaxActiveReservationsPerMemberMarker = "MAX_ACTIVE_RESERVATIONS_PER_MEMBER";
 
     private const int SqlServerUniqueViolation = 2627;
     private const int SqlServerUniqueIndexViolation = 2601;
@@ -29,6 +34,13 @@ internal static class DbUniqueConstraintTranslator
         {
             return new ConflictException(
                 Libravoxen.Application.Loans.LoanService.MaxActiveLoansPerMemberMessage,
+                exception);
+        }
+
+        if (IsMaxActiveReservationsPerMemberTriggerViolation(exception, message))
+        {
+            return new ConflictException(
+                Libravoxen.Application.Reservations.ReservationMessages.MaxActiveReservationsPerMember,
                 exception);
         }
 
@@ -71,6 +83,12 @@ internal static class DbUniqueConstraintTranslator
         if (IsActiveLoanBookCopyUniqueViolation(sqliteMessage))
         {
             return new ConflictException("This copy is already on loan.", exception);
+        }
+
+        var reservationConflict = MapReservationUniqueConstraintMessage(sqliteMessage, exception);
+        if (reservationConflict is not null)
+        {
+            return reservationConflict;
         }
 
         return null;
@@ -128,7 +146,57 @@ internal static class DbUniqueConstraintTranslator
             return new ConflictException("This copy is already on loan.", exception);
         }
 
+        return MapReservationUniqueConstraintMessage(message, exception);
+    }
+
+    private static ConflictException? MapReservationUniqueConstraintMessage(string message, DbUpdateException exception)
+    {
+        if (message.Contains(ReservationsMemberBookActiveIndex, StringComparison.OrdinalIgnoreCase)
+            || (message.Contains("Reservations", StringComparison.OrdinalIgnoreCase)
+                && message.Contains("MemberId", StringComparison.OrdinalIgnoreCase)
+                && message.Contains("BookId", StringComparison.OrdinalIgnoreCase)
+                && message.Contains("UNIQUE", StringComparison.OrdinalIgnoreCase)))
+        {
+            return new ConflictException(
+                Libravoxen.Application.Reservations.ReservationMessages.DuplicateActiveReservationForTitle,
+                exception);
+        }
+
+        if (message.Contains(ReservationsBookCopyReadyIndex, StringComparison.OrdinalIgnoreCase))
+        {
+            return new ConflictException(
+                Libravoxen.Application.Reservations.ReservationMessages.DuplicateReadyHoldForCopy,
+                exception);
+        }
+
+        if (message.Contains(ReservationsBookQueueTicketIndex, StringComparison.OrdinalIgnoreCase)
+            || message.Contains("IX_Reservations_Book_QueueTicket", StringComparison.OrdinalIgnoreCase))
+        {
+            return new ConflictException(
+                Libravoxen.Application.Reservations.ReservationMessages.DuplicateQueueTicket,
+                exception);
+        }
+
+        if (message.Contains(ReservationsFulfilledLoanIndex, StringComparison.OrdinalIgnoreCase))
+        {
+            return new ConflictException(
+                Libravoxen.Application.Reservations.ReservationMessages.DuplicateFulfilledLoan,
+                exception);
+        }
+
         return null;
+    }
+
+    private static bool IsMaxActiveReservationsPerMemberTriggerViolation(Exception exception, string message)
+    {
+        if (message.Contains(MaxActiveReservationsPerMemberMarker, StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        var sql = FindSqlException(exception);
+        return sql?.Number == SqlServerMaxActiveLoansTrigger
+            && message.Contains(MaxActiveReservationsPerMemberMarker, StringComparison.Ordinal);
     }
 
     private static bool IsMaxActiveLoansPerMemberTriggerViolation(Exception exception, string message)

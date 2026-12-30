@@ -110,6 +110,30 @@ public class DbUniqueConstraintTranslatorTests
     }
 
     [Fact]
+    public void TryCreateConflictException_WhenMaxActiveReservationsTrigger_ReturnsConflict()
+    {
+        var dbUpdate = CreateDbUpdateException(
+            new SqliteException("SQLite Error 19: 'MAX_ACTIVE_RESERVATIONS_PER_MEMBER'.", 19));
+
+        var conflict = DbUniqueConstraintTranslator.TryCreateConflictException(dbUpdate);
+
+        Assert.NotNull(conflict);
+        Assert.Contains("maximum of 3 active reservations", conflict.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void TryCreateConflictException_WhenSqlServerMaxActiveReservationsTrigger_ReturnsConflict()
+    {
+        var sql = SqlExceptionTestFactory.Create(51000, "MAX_ACTIVE_RESERVATIONS_PER_MEMBER");
+        var dbUpdate = CreateDbUpdateException(sql);
+
+        var conflict = DbUniqueConstraintTranslator.TryCreateConflictException(dbUpdate);
+
+        Assert.NotNull(conflict);
+        Assert.Contains("maximum of 3 active reservations", conflict.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public void TryCreateConflictException_WhenSqlServerMaxActiveLoansTrigger_ReturnsConflict()
     {
         var sql = SqlExceptionTestFactory.Create(51000, "MAX_ACTIVE_LOANS_PER_MEMBER");
