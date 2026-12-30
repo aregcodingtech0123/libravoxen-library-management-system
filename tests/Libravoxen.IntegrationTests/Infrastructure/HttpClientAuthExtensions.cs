@@ -9,23 +9,23 @@ public static class HttpClientAuthExtensions
 {
     public const string CsrfHeaderName = "X-CSRF-TOKEN";
 
-    public static HttpClient CreateAnonymousClient(this LibravoxenWebApplicationFactory factory) =>
+    public static HttpClient CreateAnonymousClient(this WebApplicationFactory<Program> factory) =>
         factory.CreateClient(new WebApplicationFactoryClientOptions
         {
             HandleCookies = true,
             AllowAutoRedirect = false
         });
 
-    public static Task<HttpClient> CreateAuthenticatedAdminClientAsync(this LibravoxenWebApplicationFactory factory) =>
+    public static Task<HttpClient> CreateAuthenticatedAdminClientAsync(this WebApplicationFactory<Program> factory) =>
         CreateAuthenticatedClientAsync(factory, TestAuthCredentials.BootstrapAdminEmail, TestAuthCredentials.BootstrapAdminPassword);
 
     public static Task<HttpClient> CreateAuthenticatedLibrarianClientAsync(
-        this LibravoxenWebApplicationFactory factory,
+        this WebApplicationFactory<Program> factory,
         HttpClient adminClient) =>
         CreateLibrarianAndLoginAsync(factory, adminClient);
 
     public static async Task<HttpClient> CreateAuthenticatedClientAsync(
-        this LibravoxenWebApplicationFactory factory,
+        this WebApplicationFactory<Program> factory,
         string email,
         string password)
     {
@@ -121,7 +121,7 @@ public static class HttpClientAuthExtensions
     }
 
     private static async Task<HttpClient> CreateLibrarianAndLoginAsync(
-        LibravoxenWebApplicationFactory factory,
+        WebApplicationFactory<Program> factory,
         HttpClient adminClient)
     {
         var suffix = Guid.NewGuid().ToString("N")[..8];
